@@ -93,7 +93,8 @@ Arquitetura: `docs/PORTAL-CLIENTES.md`.
 - [ ] C.1 Migration do NÚCLEO: `portal_clients`, `portal_logins`, `portal_updates`, `portal_access_log`, visibilidade em departamentos/tarefas, `planned_on`, views `portal.*` e papel `portal_reader`
 - [ ] C.2 NÚCLEO: aba "Cliente" no projeto (logins, módulos, "ver como cliente"), campos de tarefa para cliente, planejar a semana
 - [ ] C.3 Portal (app separado): login simples, Cronograma semana/mês, entregas e atualizações, PWA, deploy
-- [ ] C.4 ERP do Chapelão: views `relatorio.*` + papel somente-leitura — **bloqueado**: o Supabase do erp-chapelao está em outra conta
+- [ ] C.4.0 ERP: fechar leitura pública de `clientes`/`pedidos`/`cupons` (RLS) sem quebrar o cardápio — achado de LGPD em 01/12
+- [ ] C.4 ERP do Chapelão: views `relatorio.*` + papel `relatorio_reader` (tabelas mapeadas em `docs/PORTAL-CLIENTES.md` §6)
 - [ ] C.5 Aba Resultados (Chapelão) no portal e no NÚCLEO
 - [ ] C.6 Extras: atualizar pelo WhatsApp, aviso de entrega ao cliente, relatório mensal
 
@@ -262,3 +263,4 @@ Arquitetura: `docs/PORTAL-CLIENTES.md`.
 | 2026-11-19 | P.8 ✓ + deploy | Peter aplicou a migration; conferida via REST (tabela de departamentos, colunas novas, prioridade 0 aceita e 7 recusada em tarefas). Merge de `fase-p8` na main (a515e79), deploy de produção pronto, sem erros nos logs. |
 | 2026-12-01 | repaginada | Navegação em 4 telas + Mais, tela Hoje nova (`components/hoje/HojeView.tsx`, vitrine `/dev/hoje`), Rotina → Trabalho com 3 abas, Clientes com quadro primeiro, dobras no celular (`MobileFold`). 292 testes. |
 | 2026-12-01 | Fase C (desenho) | Arquitetura do Portal do Cliente em `docs/PORTAL-CLIENTES.md` (peças, decisões, modelo de dados, telas, integração com o ERP, segurança, fases C.1–C.6, pendências). Sem código ainda. |
+| 2026-12-01 | Fase C (decisões) | Marca ARTe, cliente só acompanha. ERP do Chapelão mapeado pela chave pública (só nomes de colunas): vendas em `pedidos`/`itens_pedido`, origem de anúncio em `clientes`, custos por ficha técnica e `payables`/`cash_movements`. Achado: `clientes` (nome/telefone/endereço), `pedidos` e `cupons` legíveis com a chave pública — virou C.4.0. |

@@ -4,6 +4,9 @@
 > (cronograma da semana/mês, o que já foi entregue). O Chapelão ainda vê os **resultados do negócio**
 > (vendas por canal, recompra, iFood, custos, lucro líquido) vindos do ERP dele.
 > Para o cliente: app separado, login simples. Para o Peter: tudo continua no NÚCLEO.
+>
+> **Decidido em 01/12:** marca **ARTe** · cliente **só acompanha** (sem comentar/aprovar) · ERP do Chapelão
+> mapeado (§6).
 
 ---
 
@@ -161,20 +164,44 @@ Mobile-first, uma tela só por módulo, quase sem texto.
 
 ## 6. Integração com o erp-chapelao
 
-Pré-requisito: acesso ao projeto Supabase do ERP (o conector desta sessão não enxerga — está em outra conta).
+Projeto Supabase `qlswjefuinhbtlhauhgj` (outra conta). Mapeado em 01/12 pela API pública (só nomes de colunas).
 
-1. Mapear as tabelas reais do ERP (vendas/pedidos, canal, cliente, custos, taxas). **A confirmar.**
-2. Migration no ERP: schema `relatorio` com views, por exemplo:
-   - `relatorio.vendas_dia (dia, canal, pedidos, faturamento_cents)`
-   - `relatorio.recompra_mes (mes, clientes, recorrentes, taxa)` — cliente que comprou de novo no período
-   - `relatorio.custos_dia (dia, grupo, valor_cents)`
-   - `relatorio.resultado_dia (dia, faturamento, custos, liquido)`
-   Dinheiro em centavos (`bigint`), dias no fuso `America/Sao_Paulo` (mesmas regras do NÚCLEO).
-3. Papel `portal_reader` no ERP com `SELECT` só em `relatorio.*`. Connection string guardada como
-   `ERP_CHAPELAO_DB_URL` (Vercel do portal e do NÚCLEO), **nunca** no navegador.
-4. Cache de 60 s no servidor (os números não mudam a cada segundo).
-5. Anúncios: se "vendeu de anúncios" depender do Meta Ads (gasto/ROAS), entra numa fase posterior via API do Meta,
-   gravando no ERP — o portal continua lendo só `relatorio`.
+### 6.1 O que existe
+
+| Assunto | Tabelas | Campos que importam |
+|---|---|---|
+| Vendas | `pedidos`, `itens_pedido`, `combos` | `pedidos.total, subtotal, taxa_entrega, desconto, status, canal, tipo_entrega, forma_pagamento, created_at`; itens com `produto_id, quantidade, preco_unitario` |
+| iFood | `ifood_relatorio` | (protegida — ver colunas com acesso) |
+| Clientes / recompra | `clientes` | `total_pedidos, total_gasto, primeiro_pedido, ultimo_pedido, veio_de_anuncio, anuncio_meta, foi_indicado_por` |
+| Anúncios (origem) | `clientes.veio_de_anuncio / anuncio_meta` | venda "de anúncio" = pedido de cliente que veio de anúncio |
+| Custos | `recipes`, `recipe_items`, `option_ingredients`, `inventory_items`, `stock_movements`, `purchases`, `suppliers` | CMV pela ficha técnica (receita × custo do insumo) |
+| Financeiro | `payables`, `receivables`, `cash_movements`, `cost_centers` | contas pagas/a pagar por centro de custo (fixos, taxas, anúncios…) |
+| Outros | `cupons`, `indicacoes`, `comandas`, `companies`, `company_invoices` | descontos, indicações, vendas para empresas (marmitas) |
+
+### 6.2 Como vira número (views `relatorio.*` no ERP)
+
+- **Faturamento** = `sum(pedidos.total)` de pedidos não cancelados, por dia e por `canal` (+ iFood via `ifood_relatorio`).
+- **Vendas de anúncios** = faturamento de pedidos cujo cliente tem `veio_de_anuncio`.
+- **Recompra** = clientes com 2+ pedidos no período ÷ clientes que compraram no período (e % de faturamento vindo de quem já era cliente).
+- **Custos** = CMV (itens vendidos × custo da ficha técnica) + taxas (iFood, entrega) + despesas pagas (`payables`/`cash_movements` por `cost_centers`).
+- **Líquido no bolso** = faturamento − custos. Tudo em centavos, dia no fuso `America/Sao_Paulo`.
+
+A definição exata (quais `status` contam, quais centros de custo são "anúncios", o que é fixo) fecha com o Peter
+olhando os dados reais na C.4 — fica em SQL versionado no ERP, num lugar só.
+
+### 6.3 Acesso (sem chave secreta)
+
+O portal e o NÚCLEO **não** usam a chave `service_role` do ERP. Na C.4 o Peter roda no SQL Editor do ERP um script
+que cria o papel `relatorio_reader` (login próprio, senha forte, `SELECT` só no schema `relatorio`) e guarda a
+connection string do pooler como `ERP_CHAPELAO_DB_URL` nas variáveis da Vercel (portal e NÚCLEO). Cache de 60 s no servidor.
+
+### 6.4 ⚠️ Achado de segurança no ERP (corrigir antes do portal)
+
+Com a **chave pública** (a que vai no navegador do cardápio), qualquer pessoa consegue ler `pedidos`, `itens_pedido`,
+`cupons` e **`clientes` com nome, telefone e endereço**. É vazamento de dados pessoais (LGPD).
+Correção recomendada (C.4.0): ligar RLS nessas tabelas e expor ao cardápio público só o necessário —
+por exemplo, o cliente acompanha o próprio pedido por uma função `acompanhar_pedido(id, telefone)` e
+nunca lê a tabela inteira. As tabelas financeiras (`payables`, `receivables`, `cash_movements`, `purchases`…) já estão protegidas.
 
 ---
 
@@ -186,7 +213,9 @@ Pré-requisito: acesso ao projeto Supabase do ERP (o conector desta sessão não
 - **Log de acesso** (quem viu, quando) — útil comercialmente ("o cliente abriu ontem") e para auditoria.
 - **LGPD**: o portal mostra só dados do negócio do próprio cliente; política curta de privacidade no rodapé.
 - **PWA** do portal (ícone na tela do iPhone do cliente) e domínio próprio (`clientes.seudominio.com.br`) — passa profissionalismo.
-- **Marca**: portal com a marca do Peter/agência e o logo do cliente no topo.
+- **Marca ARTe**: portal com a identidade da ARTe (nome, cores, "por ARTe" no rodapé) e o logo do cliente no topo.
+  Domínio sugerido: `clientes.<domínio da ARTe>` (ou `portal.`); até ter domínio, `arte-clientes.vercel.app`.
+- **Só leitura para o cliente**: não há botão que mude nada (além da própria senha). Menos superfície de ataque e de confusão.
 - **Observabilidade**: erros do portal no log da Vercel; alerta no WhatsApp do Peter se o ERP ficar fora do ar.
 
 ---
@@ -198,13 +227,14 @@ Pré-requisito: acesso ao projeto Supabase do ERP (o conector desta sessão não
 | **C.1** | Migration do NÚCLEO (clientes, logins, visibilidade, `planned_on`) + papel `portal_reader` + views `portal.*` | — |
 | **C.2** | NÚCLEO: aba "Cliente" no projeto (logins, módulos, prévia), campos de tarefa, planejar semana | C.1 |
 | **C.3** | Portal: login, Cronograma da semana/mês, entregas, atualizações, PWA, deploy | C.1 |
-| **C.4** | ERP: mapear tabelas + views `relatorio.*` + papel somente-leitura | acesso ao Supabase do ERP |
+| **C.4.0** | ERP: fechar o vazamento de `clientes`/`pedidos` pela chave pública (RLS) sem quebrar o cardápio | acesso ao SQL Editor do ERP |
+| **C.4** | ERP: views `relatorio.*` + papel `relatorio_reader` | C.4.0 |
 | **C.5** | Portal e NÚCLEO: aba Resultados do Chapelão | C.3, C.4 |
 | **C.6** | Extras: atualização pelo WhatsApp, aviso ao cliente quando algo é entregue, relatório mensal em PDF | C.3 |
 
-## 9. Em aberto (decidir com o Peter)
+## 9. Em aberto
 
-1. Acesso ao Supabase do **erp-chapelao** (está em outra conta): convidar o conector ou passar a connection string do papel somente-leitura.
-2. Domínio do portal e marca (nome pessoal "Peter" ou da agência ARTe?).
-3. Quais canais de venda o ERP registra hoje (iFood, balcão, delivery próprio, anúncios?) e o que conta como "custo".
-4. Cliente pode comentar/aprovar entregas pelo portal, ou é só leitura? (Recomendado começar só leitura.)
+1. ~~Marca~~ → **ARTe**. Falta o domínio (usa `*.vercel.app` até lá).
+2. ~~Comentar/aprovar~~ → **só acompanha**.
+3. Na C.4, com o Peter olhando os dados: quais `status` de pedido contam como venda, quais `cost_centers` são anúncios/fixos/taxas, e se o iFood entra só pelo `ifood_relatorio`.
+4. Gasto com anúncios (Meta Ads): hoje o ERP só sabe que o cliente *veio* de anúncio, não quanto foi investido. Para ROAS, lançar o gasto em `payables` (centro de custo "Anúncios") ou integrar a API do Meta depois.
