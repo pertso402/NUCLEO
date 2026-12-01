@@ -4,7 +4,7 @@
 > registre decisões e escreva uma linha no Log. Uma fase só termina quando todos os critérios de aceite passam.
 
 **Fase atual:** 3 (aceite das Fases 1 e 2 pendente — ver Bloqueios; o Peter pediu para seguir e deixar o crédito da OpenAI para depois)
-**Próxima tarefa:** aplicar `20261201120000_portal.sql` no SQL Editor → conferir via REST → merge do branch `fase-c2` (C.2 pronta) → C.3 (app do portal).
+**Próxima tarefa:** C.3 — app do portal (login simples, Cronograma semana/mês, entregas e recados, PWA, deploy em projeto Vercel separado com o papel `portal_reader`).
 
 ---
 
@@ -90,8 +90,8 @@
 
 ## Fase C — Portal do Cliente (pedido do Peter em 01/12)
 Arquitetura: `docs/PORTAL-CLIENTES.md`.
-- [ ] C.1 Migration do NÚCLEO: `portal_clients`, `portal_logins`, `portal_updates`, `portal_access_log`, visibilidade em departamentos/tarefas, `planned_on`, views `portal.*` e papel `portal_reader` — **pronta e validada** (26 checagens), falta aplicar
-- [ ] C.2 NÚCLEO: aba "Cliente" no projeto (logins, módulos, "ver como cliente"), campos de tarefa para cliente, planejar a semana — **código pronto no branch `fase-c2`**, depende da migration da C.1
+- [x] C.1 Migration do NÚCLEO: `portal_clients`, `portal_logins`, `portal_updates`, `portal_access_log`, visibilidade em departamentos/tarefas, `planned_on`, views `portal.*` e papel `portal_reader` — aplicada em 01/12 e conferida via REST
+- [x] C.2 NÚCLEO: aba "Cliente" no projeto (logins, módulos, "ver como cliente"), campos de tarefa para cliente, planejar a semana — no ar em 01/12
 - [ ] C.3 Portal (app separado): login simples, Cronograma semana/mês, entregas e atualizações, PWA, deploy
 - [ ] C.4.0 ERP: fechar leitura pública de `clientes`/`pedidos`/`cupons` (RLS) sem quebrar o cardápio — achado de LGPD em 01/12
 - [ ] C.4 ERP do Chapelão: views `relatorio.*` + papel `relatorio_reader` (tabelas mapeadas em `docs/PORTAL-CLIENTES.md` §6)
@@ -268,3 +268,4 @@ Arquitetura: `docs/PORTAL-CLIENTES.md`.
 | 2026-12-01 | Fase C (decisões) | Marca ARTe, cliente só acompanha. ERP do Chapelão mapeado pela chave pública (só nomes de colunas): vendas em `pedidos`/`itens_pedido`, origem de anúncio em `clientes`, custos por ficha técnica e `payables`/`cash_movements`. Achado: `clientes` (nome/telefone/endereço), `pedidos` e `cupons` legíveis com a chave pública — virou C.4.0. |
 | 2026-12-01 | C.1 (parcial) | Migration `20261201120000_portal.sql`: clientes, projetos do cliente, logins, recados, log de acesso, visibilidade em departamentos/tarefas, título para cliente, link da entrega, `planned_on`, schema `portal` (views) + funções + papel `portal_reader`. Validada em PGlite com 26 checagens. Falta aplicar. |
 | 2026-12-01 | C.2 (código) | Branch `fase-c2`: painel Portal no projeto (ligar cliente, acessos com senha provisória + WhatsApp, nova senha, desativar, recados, ajustes/módulos), olho de visibilidade por departamento e tarefa, campos "para o cliente" no editor (mostrar/esconder, título, link da entrega, dia planejado), Planejar a semana. 300 testes. Só vai ao ar depois da migration. |
+| 2026-12-01 | C.1 ✓ + C.2 ✓ + deploy | Peter aplicou a migration no Supabase do NÚCLEO (`tarulbqnnbqdrvwsphcw`, o mesmo do CRM ARTe); conferida via REST (tabelas, colunas, checagem de usuário/senha; chave pública sem acesso a `portal_logins`). Chave pública não lê nenhuma tabela do NÚCLEO nem do CRM. Merge de `fase-c2` (73aef96), deploy pronto, sem erros nos logs. |
