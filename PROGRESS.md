@@ -4,7 +4,7 @@
 > registre decisões e escreva uma linha no Log. Uma fase só termina quando todos os critérios de aceite passam.
 
 **Fase atual:** 3 (aceite das Fases 1 e 2 pendente — ver Bloqueios; o Peter pediu para seguir e deixar o crédito da OpenAI para depois)
-**Próxima tarefa:** Repaginada no ar (Hoje · Trabalho · Dinheiro · Clientes) — usar e ajustar. Depois, Fase 4 (precisa das credenciais do Pluggy).
+**Próxima tarefa:** Portal do Cliente — C.1 (migration do NÚCLEO: clientes, logins, visibilidade, `planned_on`, views `portal.*`). Arquitetura em `docs/PORTAL-CLIENTES.md`; resolver os itens em aberto (§9) antes de C.4.
 
 ---
 
@@ -84,6 +84,20 @@
 - [x] P.8 Departamentos por projeto (Marketing, Comercial, Operação…), prioridade (projeto, departamento e tarefa: urgente/agora · alta · média · baixa), sequência de tarefas por departamento e "Fazer agora" — migration aplicada em 19/11, no ar
 
 **Critérios de aceite:** toda tarefa e todo minuto podem ter projeto · pomodoro roda em qualquer tela e grava o tempo na tarefa · vejo horas por dia/semana/mês e por projeto com comparação · "começa pomodoro no cardápio do Choppatinhas" funciona.
+
+---
+
+
+## Fase C — Portal do Cliente (pedido do Peter em 01/12)
+Arquitetura: `docs/PORTAL-CLIENTES.md`.
+- [ ] C.1 Migration do NÚCLEO: `portal_clients`, `portal_logins`, `portal_updates`, `portal_access_log`, visibilidade em departamentos/tarefas, `planned_on`, views `portal.*` e papel `portal_reader`
+- [ ] C.2 NÚCLEO: aba "Cliente" no projeto (logins, módulos, "ver como cliente"), campos de tarefa para cliente, planejar a semana
+- [ ] C.3 Portal (app separado): login simples, Cronograma semana/mês, entregas e atualizações, PWA, deploy
+- [ ] C.4 ERP do Chapelão: views `relatorio.*` + papel somente-leitura — **bloqueado**: o Supabase do erp-chapelao está em outra conta
+- [ ] C.5 Aba Resultados (Chapelão) no portal e no NÚCLEO
+- [ ] C.6 Extras: atualizar pelo WhatsApp, aviso de entrega ao cliente, relatório mensal
+
+**Critérios de aceite:** cliente entra com usuário e senha simples e vê só o cronograma dele · marcar feito no NÚCLEO aparece no portal em até 30 s · login de um cliente nunca vê nada de outro · Chapelão vê faturamento por canal, recompra, custos e líquido do período.
 
 ---
 
@@ -167,6 +181,7 @@
 - 2026-11-19 — **Parser e projetos**: projeto não encontrado não bloqueia a captura (salva sem projeto e avisa). `start_timer` com rótulo que casa uma tarefa aberta liga o tempo à tarefa (e herda o projeto dela).
 - 2026-11-19 — **Departamentos e sequência (P.8)**: departamento = `project_areas` (nome, prioridade, "em sequência"). Escala única de prioridade 0–3 para projeto, departamento e tarefa (0 = urgente/"Agora"; a checagem de `tasks.priority` foi de 1–3 para 0–3, sem mudar o significado de 1–3). Tarefa num departamento herda o projeto dele (trigger); trocar de projeto tira do departamento. Em sequência, só a primeira aberta é "a próxima" (as outras ficam "na fila", sem ▶); a ordem muda com ↑↓ (arrastar no iPhone é frágil). "Fazer agora" = Agora + fazendo + a próxima de cada sequência (+ alta prioridade em departamento sem sequência), ordenado por motivo e prioridade do projeto/departamento. Tarefa Agora entra em Hoje mesmo sem prazo. Concluir etapa pelo WhatsApp responde a próxima da sequência.
 - 2026-12-01 — **Repaginada** (Peter achou o app confuso e prolixo): 4 telas principais — Hoje (uma ação grande "Faça agora" com Focar/Feito/Pular, mais 3 na fila, 3 números do dia e hábitos), Trabalho (antiga Rotina: Projetos · Tarefas · Tempo; Foco e Hábitos abrem por URL), Dinheiro e Clientes (antigo Pipeline). Marcos, Objetivos, Revisão, Hábitos e Ajustes foram para "Mais". `/rotina` redireciona para `/trabalho`. No celular, o secundário (funil, análises, categorias, 12 meses, recorrentes) fica recolhido atrás de um botão. O Comando antigo (score, princípio, faixa Hoje) saiu da tela inicial.
+- 2026-12-01 — **Portal do Cliente**: app separado com login próprio (usuário + senha, argon2, cookie) — clientes NÃO usam o Supabase Auth do NÚCLEO, que é de usuário único (`resolveOwnerId` exige 1 linha em `settings`). Portal lê o NÚCLEO e o ERP só por views com um papel Postgres somente-leitura (`portal_reader`), sem `service_role`. Visibilidade opt-in por departamento/tarefa. "Tempo real" por revalidação a cada 30 s. Números do Chapelão calculados em views SQL no próprio ERP.
 - 2026-11-13 — Tela Dinheiro: filtros (mês, tipo, categoria) vivem na URL (`?mes=2026-11&tipo=expense&cat=<id>`), então dá pra voltar/compartilhar o estado. Totais e relatórios usam só `confirmed` (mesma regra das views); o extrato mostra também `pending_review` com chip "revisar" e botão Confirmar por linha (a revisão em lote continua na 4.4). Edição/exclusão por server actions com a sessão do dono (RLS), valor como texto pt-BR → `parseBRL`; excluir pede confirmação em 2 toques. Receita acumulada é **dia a dia no mês**, com a meta do marco `revenue_month` do mês como linha tracejada. Categorias em barras horizontais simples (sem Recharts) que filtram o extrato ao tocar. Recharts 3.
 - 2026-11-13 — **Visual v2 "Neon"** (pedido do Peter: mais cyberpunk, mais luz e brilho, menos quadrado, menos apagado). Fundo com luzes de neon difusas que derivam, linhas de varredura e horizonte de luz; cards de vidro com filete de luz; raios maiores e chips em pílula; texto neon nos números de receita/progresso; anel em estilo gauge (escala de 60 marcas, ponto de luz na ponta); doca de vidro flutuante; gráficos com glow. Documentado no DESIGN.md (v2). Desfoque só em poucos elementos por tela (extrato sem desfoque) por causa do iPhone 11 Pro; luzes do fundo são gradientes (sem `filter: blur`) animando só `transform`.
 - 2026-11-13 — **Navegação instantânea** (Peter sentia atraso ao trocar de aba). Causa: cada aba esperava o servidor montar a página inteira (com consultas ao Supabase) antes de trocar. Correções: `app/(app)/loading.tsx` (esqueleto aparece na hora), aba acende no toque (`useOptimisticPath`), `prefetch` completo nas abas/sidebar (página com dados já baixada em segundo plano), cache do router (`experimental.staleTimes` 300s), entrada de tela de 180ms só com opacity/transform, `active:scale` em tudo que é tocável. Para o cache não mostrar dado velho, um **único `RealtimeRefresh` no layout** escuta `transactions`/`milestones` e chama `router.refresh()` (que descarta o cache) a cada mudança; as server actions também revalidam. Medido em dev: aba acende em 8 ms; voltar a uma aba visitada 22–78 ms (antes ~1,3 s). A sessão no `proxy.ts` já é validada localmente (`getClaims` com chave ES256).
@@ -246,3 +261,4 @@
 | 2026-11-19 | P.8 (código) | Branch `fase-p8`: migration de departamentos validada em PGlite (16 checagens), quadro de departamentos no projeto (prioridade, sequência com ↑↓, próxima/na fila, adicionar etapa, mover tarefa solta), "Fazer agora" na aba Tarefas e na fila do Foco, prioridade no projeto/tarefa, parser com `area_ref` e `priority` (+ "próxima em Marketing" ao concluir). 292 testes + bateria do parser 53/53. |
 | 2026-11-19 | P.8 ✓ + deploy | Peter aplicou a migration; conferida via REST (tabela de departamentos, colunas novas, prioridade 0 aceita e 7 recusada em tarefas). Merge de `fase-p8` na main (a515e79), deploy de produção pronto, sem erros nos logs. |
 | 2026-12-01 | repaginada | Navegação em 4 telas + Mais, tela Hoje nova (`components/hoje/HojeView.tsx`, vitrine `/dev/hoje`), Rotina → Trabalho com 3 abas, Clientes com quadro primeiro, dobras no celular (`MobileFold`). 292 testes. |
+| 2026-12-01 | Fase C (desenho) | Arquitetura do Portal do Cliente em `docs/PORTAL-CLIENTES.md` (peças, decisões, modelo de dados, telas, integração com o ERP, segurança, fases C.1–C.6, pendências). Sem código ainda. |
