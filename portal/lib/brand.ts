@@ -1,21 +1,16 @@
 import "server-only";
-import { cookies } from "next/headers";
-import { getClient, getClientBySlug, type ClientRow } from "./db";
+import { getClient, type ClientRow } from "./db";
 import { readSession } from "./session";
 
 /**
- * Qual negócio mostrar como "marca" do portal: o da sessão; sem sessão, o do link (`?c=slug`)
- * ou o último que entrou neste aparelho (cookie `arte_cliente`, só o slug — não é dado sensível).
+ * Qual negócio mostrar como marca: só o da sessão. Sem sessão (login), nada de nome de cliente —
+ * a tela de entrada é neutra e não revela quem são os clientes.
  */
-export const CLIENT_COOKIE = "arte_cliente";
-
-export async function currentClient(slugFromUrl?: string | null): Promise<ClientRow | null> {
+export async function currentClient(): Promise<ClientRow | null> {
   try {
     const s = await readSession();
-    if (s) return await getClient(s.clientId);
-    const slug = slugFromUrl || (await cookies()).get(CLIENT_COOKIE)?.value;
-    return slug ? await getClientBySlug(slug) : null;
+    return s ? await getClient(s.clientId) : null;
   } catch {
-    return null; // banco fora: login genérico continua funcionando
+    return null;
   }
 }

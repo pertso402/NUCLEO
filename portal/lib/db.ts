@@ -96,12 +96,6 @@ export async function getClient(clientId: string): Promise<ClientRow | null> {
   return rows[0] ?? null;
 }
 
-export async function getClientBySlug(slug: string): Promise<ClientRow | null> {
-  if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(slug)) return null;
-  const rows = await sql<ClientRow[]>`
-    select id, name, slug, modules, erp_source, brand_color, logo_url from portal.clients where slug = ${slug} limit 1`;
-  return rows[0] ?? null;
-}
 
 export async function listTasks(clientId: string): Promise<TaskRow[]> {
   // datas como texto ISO (calendário), para não virar fuso

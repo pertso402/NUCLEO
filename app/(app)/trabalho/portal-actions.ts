@@ -104,13 +104,12 @@ export async function updatePortalClient(
 
 export type LoginResult = ActionResult & { password?: string; message?: string };
 
-function accessMessage(clientName: string, slug: string | null, username: string, password: string): string {
+function accessMessage(clientName: string, username: string, password: string): string {
   return [
     `Oi! Aqui é o Peter, da ARTe 👋`,
     `Criei o acompanhamento do ${clientName}: você vê em tempo real o que estou fazendo e o que já foi entregue.`,
     ``,
-    // link com o negócio: a tela de login já abre com o nome e a cor do cliente
-    `🔗 ${portalUrl()}/login${slug ? `?c=${slug}` : ""}`,
+    `🔗 ${portalUrl()}`,
     `👤 Usuário: ${username}`,
     `🔑 Senha: ${password}`,
     ``,
@@ -140,8 +139,8 @@ export async function createPortalLogin(clientId: string, input: { username: str
   if (error?.code === "23505") return { ok: false, error: "Esse usuário já existe. Escolha outro." };
   const r = finish(error, "criar o acesso");
   if (!r.ok) return r;
-  const { data: c } = await supabase.from("portal_clients").select("name, slug").eq("id", clientId).maybeSingle();
-  return { ok: true, password, message: accessMessage((c?.name as string) ?? "seu projeto", (c?.slug as string) ?? null, username.data, password) };
+  const { data: c } = await supabase.from("portal_clients").select("name").eq("id", clientId).maybeSingle();
+  return { ok: true, password, message: accessMessage((c?.name as string) ?? "seu projeto", username.data, password) };
 }
 
 /** Nova senha provisória (o cliente esqueceu). Desbloqueia e pede troca no próximo acesso. */
@@ -158,8 +157,8 @@ export async function resetPortalPassword(loginId: string): Promise<LoginResult>
     .single();
   const r = finish(error, "trocar a senha");
   if (!r.ok || !data) return r;
-  const { data: c } = await supabase.from("portal_clients").select("name, slug").eq("id", data.client_id).maybeSingle();
-  return { ok: true, password, message: accessMessage((c?.name as string) ?? "seu projeto", (c?.slug as string) ?? null, data.username as string, password) };
+  const { data: c } = await supabase.from("portal_clients").select("name").eq("id", data.client_id).maybeSingle();
+  return { ok: true, password, message: accessMessage((c?.name as string) ?? "seu projeto", data.username as string, password) };
 }
 
 export async function setPortalLoginActive(loginId: string, active: boolean): Promise<ActionResult> {
