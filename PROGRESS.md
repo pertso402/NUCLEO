@@ -4,7 +4,7 @@
 > registre decisões e escreva uma linha no Log. Uma fase só termina quando todos os critérios de aceite passam.
 
 **Fase atual:** 3 (aceite das Fases 1 e 2 pendente — ver Bloqueios; o Peter pediu para seguir e deixar o crédito da OpenAI para depois)
-**Próxima tarefa:** Peter roda `003_painel.sql` (com a senha nova) no ERP do Chapelão → eu atualizo `ERP_CHAPELAO_DB_URL` e confiro o painel com dados reais. Depois C.4.0 (vazamento no ERP).
+**Próxima tarefa:** C.4.0 — fechar a leitura pública de `clientes`/`pedidos`/`cupons` no ERP do Chapelão sem quebrar o cardápio. Pendências do Chapelão: contas a pagar vazias no ERP (Caixa sem despesas) e relatório do iFood desatualizado.
 
 ---
 
@@ -279,3 +279,4 @@ Arquitetura: `docs/PORTAL-CLIENTES.md`.
 | 2026-12-01 | portal: marca do cliente + Resultados | Nome/cor/ícone do negócio no portal; aba Resultados (faturamento, pedidos, ticket, recompra, vendas de anúncio, por dia, por canal, delivery × retirada, pagamento, mais vendidos, comparação com o período anterior). SQL do ERP validado em PGlite (sem dados pessoais; papel não lê `clientes`). Publicado; falta o Peter rodar o SQL no ERP. 307 testes. |
 | 2026-12-01 | Resultados ligados | Peter rodou o SQL no ERP. `relatorio_reader` lê só `relatorio.*` (barrado em `clientes`); URL só na Vercel, arquivos temporários com senha apagados. Cliente do portal ativado com Resultados e ERP `chapelao`; números conferidos com dados reais do ERP. `_estrutura` voltou vazia (information_schema filtra por permissão) → `002_estrutura.sql` usa pg_catalog (validado em PGlite). |
 | 2026-12-01 | painel premium | Views novas no ERP (`003_painel.sql`: pedidos com hora/dia da semana/cliente anônimo, itens com categoria, clientes, iFood, despesas por centro de custo, recebimentos) validadas em PGlite sem dado pessoal. Portal redesenhado no visual do NÚCLEO com abas instantâneas, gráficos (ritmo do dia, por dia, canais, mapa de horários, 12 semanas, entradas × despesas), cardápio, clientes (novos, voltaram, sumidos, mês a mês) e caixa com navegação por mês. 312 testes. Publicado; dados reais esperam o SQL 003. |
+| 2026-12-01 | painel ligado | Peter rodou o `003_painel.sql`; senha nova do `relatorio_reader` na Vercel (arquivos temporários apagados). Conferido com dados reais: todas as abas calculam. Consultas em paralelo no pooler do ERP ficavam presas → `lib/erp.ts` usa 1 conexão e consultas em sequência. ERP sem contas a pagar lançadas (Caixa mostra aviso) e último relatório do iFood é de agosto. |
