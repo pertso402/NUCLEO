@@ -1,17 +1,22 @@
 "use client";
 
 import { useOptimistic, useState, useTransition, type FormEvent } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronDown, Clock3, Flame, ListOrdered, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, Clock3, Eye, EyeOff, Flame, ListOrdered, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import { useFocusMaybe } from "@/components/focus/FocusProvider";
 import { TaskEditor } from "@/components/routine/TaskBoard";
 import { Button } from "@/components/ui/Button";
 import { PriorityChip, PriorityPicker } from "@/components/ui/Priority";
 import { cn } from "@/lib/cn";
 import type { Project, ProjectArea, WorkTask } from "@/lib/data/productivity";
+import { clientSees } from "@/lib/metrics/portal";
 import { moveInSequence, orderAreaTasks, sequenceStates, type Priority } from "@/lib/metrics/sequence";
 import { fmtHours } from "@/lib/metrics/time";
 import { createTask, setTaskDone, type ActionResult } from "@/app/(app)/trabalho/actions";
 import { createArea, deleteArea, reorderArea, setTaskArea, updateArea } from "@/app/(app)/trabalho/productivity-actions";
+import { setAreaClientVisible } from "@/app/(app)/trabalho/portal-actions";
+
+const WD = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const dayChip = (iso: string) => `${WD[new Date(`${iso}T12:00:00Z`).getUTCDay()]} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 const field =
   "h-10 w-full min-w-0 rounded-sm border border-line bg-white/[0.04] px-3 text-sm text-text-0 placeholder:text-text-2 focus:border-volt/50 focus:outline-none";
@@ -30,6 +35,7 @@ export function AreaBoard({
   tasks,
   progress,
   allProjects,
+  portalOn = false,
 }: {
   project: Project;
   areas: ProjectArea[];
@@ -37,6 +43,8 @@ export function AreaBoard({
   tasks: WorkTask[];
   progress: Record<string, { done: number; total: number }>;
   allProjects: Project[];
+  /** Projeto aparece no Portal do Cliente: mostra o que o cliente vê. */
+  portalOn?: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(areas.length === 0);
@@ -104,6 +112,7 @@ export function AreaBoard({
           onDone={(t) => run({ type: "done", id: t.id }, () => setTaskDone(t.id, true))}
           onReorder={(ids) => run({ type: "order", areaId: a.id, ids }, () => reorderArea(a.id, ids))}
           onError={setError}
+          portalOn={portalOn}
         />
       ))}
 
@@ -157,7 +166,9 @@ function AreaCard({
   onDone,
   onReorder,
   onError,
+  portalOn,
 }: {
+  portalOn: boolean;
   area: ProjectArea;
   project: Project;
   allProjects: Project[];
@@ -178,6 +189,19 @@ function AreaCard({
   const pct = progress.total ? progress.done / progress.total : 0;
   const next = ordered[0];
   const runningTaskId = focus && (focus.view.mode === "timer" || focus.view.mode === "pomodoro") ? focus.view.entry.task_id : null;
+  const [visible, setVisible] = useState(area.client_visible);
+  const [, startVis] = useTransition();
+  const toggleVisible = () => {
+    const v = !visible;
+    setVisible(v);
+    startVis(async () => {
+      const r = await setAreaClientVisible(area.id, v);
+      if (!r.ok) {
+        setVisible(!v);
+        onError(r.error);
+      }
+    });
+  };
   const estimateLeft = ordered.reduce((s, t) => s + Math.max(0, (t.estimate_minutes ?? 0) - t.trackedMinutes), 0);
 
   return (
@@ -204,6 +228,21 @@ function AreaCard({
         <span className="num shrink-0 text-xs text-text-2">
           {progress.done}/{progress.total}
         </span>
+        {portalOn && (
+          <button
+            type="button"
+            onClick={toggleVisible}
+            aria-pressed={visible}
+            aria-label={visible ? `Cliente vê ${area.name}. Tocar para esconder` : `${area.name} é interno. Tocar para mostrar ao cliente`}
+            title={visible ? "Cliente vê este departamento" : "Departamento interno"}
+            className={cn(
+              "flex size-8 shrink-0 items-center justify-center rounded-full transition-[color,transform] duration-150 active:scale-90",
+              visible ? "text-ion" : "text-text-2",
+            )}
+          >
+            {visible ? <Eye size={15} strokeWidth={1.75} /> : <EyeOff size={15} strokeWidth={1.75} />}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setEditing(!editing)}
@@ -278,6 +317,22 @@ function AreaCard({
                       {isNext && <span className="text-plasma">{running ? "focando agora" : "próxima"}</span>}
                       {queued && <span>na fila</span>}
                       {t.status === "doing" && !isNext && <span className="text-plasma">fazendo</span>}
+                      {t.planned_on && (
+                        <span className="num flex items-center gap-0.5 text-text-1">
+                          <CalendarDays size={11} strokeWidth={1.5} aria-hidden />
+                          {dayChip(t.planned_on)}
+                        </span>
+                      )}
+                      {portalOn &&
+                        (clientSees(t, visible) ? (
+                          <span className="flex items-center gap-0.5 text-ion" title="Cliente vê">
+                            <Eye size={11} strokeWidth={1.75} aria-label="cliente vê" />
+                          </span>
+                        ) : (
+                          <span className="flex items-center gap-0.5" title="Só você vê">
+                            <EyeOff size={11} strokeWidth={1.75} aria-label="interna" />
+                          </span>
+                        ))}
                       <PriorityChip value={t.priority} kind="task" hideMedium />
                       {(t.estimate_minutes || t.trackedMinutes > 0) && (
                         <span className="num flex items-center gap-0.5">

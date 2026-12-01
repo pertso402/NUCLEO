@@ -6,6 +6,7 @@ import { GridBackground } from "@/components/hud/GridBackground";
 import { AreaBoard } from "@/components/projects/AreaBoard";
 import { ProjectGrid } from "@/components/projects/ProjectGrid";
 import { ProjectHeader } from "@/components/projects/ProjectHeader";
+import { PortalPanel } from "@/components/projects/PortalPanel";
 import { HabitBoard } from "@/components/routine/HabitBoard";
 import { RotinaTabs } from "@/components/routine/RotinaTabs";
 import { TaskBoard } from "@/components/routine/TaskBoard";
@@ -47,6 +48,10 @@ function fake(today: string) {
     estimate_minutes: null,
     area_id: null,
     sequence: null,
+    client_visible: null,
+    client_title: null,
+    deliverable_url: null,
+    planned_on: null,
     trackedMinutes: 0,
     ...p,
   });
@@ -63,7 +68,7 @@ function fake(today: string) {
   // Choppatinhas por departamento, em sequência
   tasks.push(
     task(11, { title: "Definir a oferta da semana", project_id: id(101), area_id: id(201), sequence: 0, priority: 1, estimate_minutes: 30 }),
-    task(12, { title: "Gravar 3 reels do chopp gelado", project_id: id(101), area_id: id(201), sequence: 1, estimate_minutes: 90 }),
+    task(12, { title: "Gravar 3 reels do chopp gelado", project_id: id(101), area_id: id(201), sequence: 1, estimate_minutes: 90, planned_on: addDays(today, 1) }),
     task(13, { title: "Subir campanha no Meta Ads", project_id: id(101), area_id: id(201), sequence: 2, estimate_minutes: 45 }),
     task(14, { title: "Responder orçamentos de eventos", project_id: id(101), area_id: id(202), sequence: 0, priority: 0, moves_revenue: true }),
     task(15, { title: "Ligar para os 5 bares da lista", project_id: id(101), area_id: id(202), sequence: 1, moves_revenue: true }),
@@ -72,9 +77,9 @@ function fake(today: string) {
   );
   tasks[0] = { ...tasks[0]!, area_id: id(203) };
   const areas: ProjectArea[] = [
-    { id: id(201), project_id: id(101), name: "Marketing", priority: 1, sequential: true, position: 0 },
-    { id: id(202), project_id: id(101), name: "Comercial", priority: 0, sequential: true, position: 1 },
-    { id: id(203), project_id: id(101), name: "Operação", priority: 2, sequential: false, position: 2 },
+    { id: id(201), project_id: id(101), name: "Marketing", priority: 1, sequential: true, position: 0, client_visible: true },
+    { id: id(202), project_id: id(101), name: "Comercial", priority: 0, sequential: true, position: 1, client_visible: true },
+    { id: id(203), project_id: id(101), name: "Operação", priority: 2, sequential: false, position: 2, client_visible: true },
   ];
   const done = [task(9, { title: "Reunião com a Pizzaria Forno", status: "done", completed_at: new Date().toISOString(), project_id: id(102), trackedMinutes: 45 })];
 
@@ -164,12 +169,35 @@ export default async function DevRotinaPage(props: PageProps<"/dev/trabalho">) {
         {tab === "projetos" && sp.projeto && (
           <>
             <ProjectHeader project={PROJECTS[0]!} />
+            <div className="mb-6">
+              <PortalPanel
+                projectId={id(101)}
+                projectName="Choppatinhas"
+                visibleCount={5}
+                plannedThisWeek={3}
+                serverNow={now.toISOString()}
+                portal={
+                  sp.portal === "0"
+                    ? { client: null, clients: [], logins: [], updates: [] }
+                    : {
+                        client: { id: id(301), name: "Choppatinhas", slug: "choppatinhas", modules: ["tarefas"], erp_source: null, brand_color: null, logo_url: null, active: true },
+                        clients: [],
+                        logins: [
+                          { id: id(311), client_id: id(301), username: "choppatinhas", display_name: "Dono", must_change_password: false, locked_until: null, last_seen_at: new Date(now.getTime() - 3 * 3_600_000).toISOString(), active: true },
+                          { id: id(312), client_id: id(301), username: "choppatinhas.gerente", display_name: null, must_change_password: true, locked_until: null, last_seen_at: null, active: true },
+                        ],
+                        updates: [{ id: id(321), client_id: id(301), project_id: id(101), body: "Subi a campanha de dezembro no Meta Ads.", link_url: null, created_at: new Date(now.getTime() - 26 * 3_600_000).toISOString() }],
+                      }
+                }
+              />
+            </div>
             <AreaBoard
               project={PROJECTS[0]!}
               areas={empty ? [] : d.areas}
               tasks={d.tasks.filter((t) => t.project_id === id(101))}
               progress={{ [id(201)]: { done: 2, total: 5 }, [id(202)]: { done: 0, total: 2 }, [id(203)]: { done: 4, total: 7 } }}
               allProjects={PROJECTS}
+              portalOn={sp.portal !== "0"}
             />
           </>
         )}

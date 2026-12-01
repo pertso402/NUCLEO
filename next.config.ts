@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 import { withSerwist } from "@serwist/turbopack";
 
 const nextConfig: NextConfig = {
+  // argon2 é nativo (hash das senhas do portal): fica fora do bundle do servidor.
+  serverExternalPackages: ["@node-rs/argon2"],
   // Repaginada (01/12): "Rotina" virou "Trabalho". Atalhos e favoritos antigos continuam funcionando.
   async redirects() {
     return [

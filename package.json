@@ -14,6 +14,7 @@
     "test:parser": "vitest run -c vitest.parser.config.ts"
   },
   "dependencies": {
+    "@node-rs/argon2": "^2.2.2",
     "@serwist/turbopack": "^9.5.13",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.0",
