@@ -1,18 +1,17 @@
 import Link from "next/link";
-import { BarChart3, FolderKanban, ListTodo, Repeat, Timer } from "lucide-react";
+import { BarChart3, FolderKanban, ListTodo } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { RotinaTab } from "@/lib/data/routine";
 
+/** Trabalho: 3 abas. Foco (pela pílula/▶) e Hábitos (pelo "Mais") abrem por URL, sem aba própria. */
 const TABS: { value: RotinaTab; label: string; icon: typeof ListTodo }[] = [
-  { value: "tarefas", label: "Tarefas", icon: ListTodo },
   { value: "projetos", label: "Projetos", icon: FolderKanban },
-  { value: "foco", label: "Foco", icon: Timer },
+  { value: "tarefas", label: "Tarefas", icon: ListTodo },
   { value: "tempo", label: "Tempo", icon: BarChart3 },
-  { value: "habitos", label: "Hábitos", icon: Repeat },
 ];
 
-/** Abas da Rotina em pílula. Cada aba é uma URL (`?aba=`), com prefetch: troca instantânea. No celular, só o texto (cabem as 5). */
-export function RotinaTabs({ active, base = "/rotina" }: { active: RotinaTab; base?: string }) {
+/** Abas da Rotina em pílula. Cada aba é uma URL (`?aba=`), com prefetch: troca instantânea.  */
+export function RotinaTabs({ active, base = "/trabalho" }: { active: RotinaTab; base?: string }) {
   return (
     <nav aria-label="Seções da rotina" className="glass mb-5 flex w-full gap-0.5 rounded-full border border-line p-1 sm:w-auto sm:self-start">
       {TABS.map(({ value, label, icon: Icon }) => {
@@ -20,7 +19,7 @@ export function RotinaTabs({ active, base = "/rotina" }: { active: RotinaTab; ba
         return (
           <Link
             key={value}
-            href={value === "tarefas" ? base : `${base}?aba=${value}`}
+            href={value === "projetos" ? base : `${base}?aba=${value}`}
             prefetch
             scroll={false}
             aria-current={on ? "page" : undefined}

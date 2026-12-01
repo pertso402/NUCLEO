@@ -21,7 +21,7 @@ export function ProjectHeader({ project }: { project: Project }) {
 
   return (
     <header className="mb-5 flex flex-col gap-4">
-      <Link href="/rotina?aba=projetos" className="flex w-fit items-center gap-1 text-sm text-text-2 hover:text-text-0">
+      <Link href="/trabalho?aba=projetos" className="flex w-fit items-center gap-1 text-sm text-text-2 hover:text-text-0">
         <ChevronLeft size={16} strokeWidth={1.75} /> Projetos
       </Link>
       <div className="flex items-start gap-3">

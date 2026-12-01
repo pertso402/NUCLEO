@@ -41,7 +41,7 @@ export function ComandoView({
           <p className="label-instrument mb-1 first-letter:uppercase">{formatLongDate(today.today)}</p>
           <h1 className="font-display text-xl font-semibold text-text-0">{greeting(hour)}, Peter.</h1>
         </div>
-        <Link href="/rotina" className="flex items-center gap-2 rounded-full transition-transform duration-150 active:scale-95" aria-label="Score do dia: ver a rotina">
+        <Link href="/trabalho" className="flex items-center gap-2 rounded-full transition-transform duration-150 active:scale-95" aria-label="Score do dia: ver a rotina">
           <span className="label-instrument hidden text-right sm:block">
             Score
             <br />

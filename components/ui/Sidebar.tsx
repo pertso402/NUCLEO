@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useCapture } from "@/components/capture/CaptureProvider";
-import { NAV_ALL, isActive } from "./nav";
+import { NAV_MAIN, NAV_MORE, isActive } from "./nav";
 import { useOptimisticPath } from "./useOptimisticPath";
 
 export function Sidebar() {
@@ -21,7 +21,7 @@ export function Sidebar() {
       </div>
       <nav aria-label="Navegação principal" className="flex-1 px-3 py-2">
         <ul className="flex flex-col gap-1">
-          {NAV_ALL.map(({ href, label, icon: Icon }) => {
+          {NAV_MAIN.map(({ href, label, icon: Icon }) => {
             const active = isActive(path, href);
             return (
               <li key={href}>
@@ -54,6 +54,21 @@ export function Sidebar() {
               </li>
             );
           })}
+        </ul>
+        <p className="label-instrument mt-6 mb-2 px-3">Mais</p>
+        <ul className="flex flex-col">
+          {NAV_MORE.map(({ href, label, icon: Icon }) => (
+            <li key={href}>
+              <Link
+                href={href}
+                prefetch={false}
+                className="flex h-9 items-center gap-3 rounded-sm px-3 text-sm text-text-2 transition-[background-color,color] duration-150 hover:bg-white/[0.04] hover:text-text-0"
+              >
+                <Icon size={16} strokeWidth={1.5} />
+                {label}
+              </Link>
+            </li>
+          ))}
         </ul>
       </nav>
       <div className="p-3">

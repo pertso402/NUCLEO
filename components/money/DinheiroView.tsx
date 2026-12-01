@@ -1,3 +1,4 @@
+import { MobileFold } from "@/components/ui/MobileFold";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { HudCard } from "@/components/hud/HudCard";
@@ -151,6 +152,7 @@ export function DinheiroView({
         )}
       </section>
 
+      <MobileFold label="Ver categorias, 12 meses e recorrentes">
       {/* Categorias */}
       {(expenseSlices.length > 0 || incomeSlices.length > 0) && (
         <HudCard label="Categorias" accent="plasma" className="lg:col-span-5 lg:col-start-8 lg:row-start-4">
@@ -190,6 +192,7 @@ export function DinheiroView({
       <div className="lg:col-span-5 lg:col-start-8 lg:row-start-6">
         <RecurringRules rules={data.rules} categories={data.categories} />
       </div>
+      </MobileFold>
     </div>
   );
 }

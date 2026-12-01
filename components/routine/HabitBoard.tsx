@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 import type { Habit } from "@/lib/data/routine";
 import { heatmapWeeks, lastDays } from "@/lib/metrics/routine";
-import { archiveHabit, createHabit, setHabitDay, updateHabit, type ActionResult } from "@/app/(app)/rotina/actions";
+import { archiveHabit, createHabit, setHabitDay, updateHabit, type ActionResult } from "@/app/(app)/trabalho/actions";
 
 const field =
   "h-11 w-full min-w-0 rounded-sm border border-line bg-white/[0.04] px-3 text-base text-text-0 placeholder:text-text-2 focus:border-volt/50 focus:outline-none";

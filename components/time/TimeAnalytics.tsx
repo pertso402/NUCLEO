@@ -26,8 +26,8 @@ import {
   type TimeEntryRow,
 } from "@/lib/metrics/time";
 import { projectHex } from "@/lib/projects-palette";
-import { deleteTimeEntry } from "@/app/(app)/rotina/actions";
-import { logTime } from "@/app/(app)/rotina/productivity-actions";
+import { deleteTimeEntry } from "@/app/(app)/trabalho/actions";
+import { logTime } from "@/app/(app)/trabalho/productivity-actions";
 import { EvolutionChart, HourHeatmap, HoursOfDayChart, ProjectDonut, StackedDaysChart, type Series } from "./TimeCharts";
 
 const field =

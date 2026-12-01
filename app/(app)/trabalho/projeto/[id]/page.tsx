@@ -6,7 +6,7 @@ import { loadAreaProgress, loadAreas, loadProjects, loadProjectStats, loadTimeEn
 import { todayISO } from "@/lib/dates";
 
 /** Projeto (Fase P/P.8): departamentos com prioridade e sequência de tarefas, horas por semana e números. */
-export default async function ProjectPage(props: PageProps<"/rotina/projeto/[id]">) {
+export default async function ProjectPage(props: PageProps<"/trabalho/projeto/[id]">) {
   const { id } = await props.params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const now = new Date();

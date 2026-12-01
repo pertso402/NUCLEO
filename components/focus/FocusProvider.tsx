@@ -15,7 +15,7 @@ import {
 } from "react";
 import type { OpenFocus, Project } from "@/lib/data/productivity";
 import { formatClock, nextPhase, phaseMinutes, PHASE_LABEL, type PomodoroConfig, type PomodoroPhase } from "@/lib/metrics/pomodoro";
-import { finishPomodoro, startFocus, stopFocus, type FocusInput } from "@/app/(app)/rotina/productivity-actions";
+import { finishPomodoro, startFocus, stopFocus, type FocusInput } from "@/app/(app)/trabalho/productivity-actions";
 
 /**
  * Foco global (Fase P): o timer/pomodoro roda em qualquer tela.

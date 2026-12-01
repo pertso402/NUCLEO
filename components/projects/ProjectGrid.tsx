@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CalendarClock, CheckCircle2, ListTodo, Plus } from "lucide-react";
+import { CalendarClock, ListTodo, Plus } from "lucide-react";
 import { PriorityChip } from "@/components/ui/Priority";
 import { cn } from "@/lib/cn";
 import { addDays, type ISODate } from "@/lib/dates";
@@ -83,13 +83,12 @@ function ProjectCard({ p, today }: { p: ProjectStats; today: ISODate }) {
   const hex = projectHex(p.color);
   const goalMin = p.weekly_hours_goal ? p.weekly_hours_goal * 60 : null;
   const pct = goalMin ? Math.min(1, p.minutesWeek / goalMin) : null;
-  const total = p.openTasks + p.doneTasks;
   const daysLeft = p.deadline ? Math.round((Date.parse(p.deadline) - Date.parse(today)) / 86_400_000) : null;
 
   return (
     <li>
       <Link
-        href={`/rotina/projeto/${p.id}`}
+        href={`/trabalho/projeto/${p.id}`}
         prefetch
         className="edge-light group relative flex h-full flex-col gap-3 overflow-hidden rounded-md border border-line bg-bg-2/80 p-4 transition-[border-color,transform] duration-150 hover:border-line-strong active:scale-[0.98]"
       >
@@ -135,13 +134,6 @@ function ProjectCard({ p, today }: { p: ProjectStats; today: ISODate }) {
             <ListTodo size={13} strokeWidth={1.5} aria-hidden />
             <span className="num text-text-1">{p.openTasks}</span> abertas
           </span>
-          {total > 0 && (
-            <span className="flex items-center gap-1">
-              <CheckCircle2 size={13} strokeWidth={1.5} aria-hidden />
-              <span className="num text-text-1">{Math.round((p.doneTasks / total) * 100)}%</span>
-            </span>
-          )}
-          <span className="num">{fmtHours(p.minutesMonth)} no mês</span>
           {daysLeft !== null && (
             <span className={cn("flex items-center gap-1", daysLeft < 0 ? "text-flare" : daysLeft <= 7 ? "text-ember" : "")}>
               <CalendarClock size={13} strokeWidth={1.5} aria-hidden />

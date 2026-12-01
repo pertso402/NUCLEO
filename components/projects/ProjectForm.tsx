@@ -7,7 +7,7 @@ import { PriorityPicker } from "@/components/ui/Priority";
 import { cn } from "@/lib/cn";
 import type { Project } from "@/lib/data/productivity";
 import { PROJECT_COLOR_KEYS, PROJECT_COLORS, PROJECT_KINDS, type ProjectColor, type ProjectKind } from "@/lib/projects-palette";
-import { createProject, setProjectStatus, updateProject } from "@/app/(app)/rotina/productivity-actions";
+import { createProject, setProjectStatus, updateProject } from "@/app/(app)/trabalho/productivity-actions";
 
 const field =
   "h-11 w-full min-w-0 rounded-sm border border-line bg-white/[0.04] px-3 text-base text-text-0 placeholder:text-text-2 focus:border-volt/50 focus:outline-none";

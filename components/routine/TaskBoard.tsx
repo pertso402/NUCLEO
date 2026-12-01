@@ -12,8 +12,8 @@ import { bucketTasks, isOverdue, type TaskBucket } from "@/lib/metrics/routine";
 import { doNow } from "@/lib/metrics/sequence";
 import { fmtHours } from "@/lib/metrics/time";
 import { projectHex } from "@/lib/projects-palette";
-import { createTask, dropTask, setTaskDone, updateTask, type ActionResult } from "@/app/(app)/rotina/actions";
-import { setTaskDoing } from "@/app/(app)/rotina/productivity-actions";
+import { createTask, dropTask, setTaskDone, updateTask, type ActionResult } from "@/app/(app)/trabalho/actions";
+import { setTaskDoing } from "@/app/(app)/trabalho/productivity-actions";
 
 const field =
   "h-11 w-full min-w-0 rounded-sm border border-line bg-white/[0.04] px-3 text-base text-text-0 placeholder:text-text-2 focus:border-volt/50 focus:outline-none";

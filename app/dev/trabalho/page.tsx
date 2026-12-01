@@ -13,7 +13,7 @@ import { TimeAnalytics } from "@/components/time/TimeAnalytics";
 import { PageHeader } from "@/components/ui/PageHeader";
 import type { OpenFocus, Project, ProjectArea, ProjectStats, WorkTask } from "@/lib/data/productivity";
 import type { Habit, RotinaTab } from "@/lib/data/routine";
-import { addDays, formatLongDate, startOfDayInstant, todayISO } from "@/lib/dates";
+import { addDays, startOfDayInstant, todayISO } from "@/lib/dates";
 import { DEFAULT_POMODORO } from "@/lib/metrics/pomodoro";
 import { entryDay, entryMinutes, type TimeEntryRow } from "@/lib/metrics/time";
 
@@ -132,7 +132,7 @@ const HABITS: Habit[] = [
   { id: id(12), name: "Leitura", target_per_week: 7, position: 1, unit: "day", current_streak: 6, best_streak: 14 },
 ];
 
-export default async function DevRotinaPage(props: PageProps<"/dev/rotina">) {
+export default async function DevRotinaPage(props: PageProps<"/dev/trabalho">) {
   if (process.env.NODE_ENV === "production") notFound();
   const sp = await props.searchParams;
   const tabs: RotinaTab[] = ["tarefas", "projetos", "foco", "tempo", "habitos"];
@@ -155,8 +155,8 @@ export default async function DevRotinaPage(props: PageProps<"/dev/rotina">) {
     >
       <GridBackground />
       <main className="mx-auto w-full max-w-content px-4 pt-6 pb-28 lg:px-8">
-        <PageHeader title="Rotina" kicker={formatLongDate(today)} />
-        <RotinaTabs active={tab} base="/dev/rotina" />
+        <PageHeader title="Trabalho" />
+        <RotinaTabs active={tab} base="/dev/trabalho" />
         {tab === "tarefas" && (
           <TaskBoard open={empty ? [] : d.tasks} doneToday={empty ? [] : d.done} today={today} projects={empty ? [] : PROJECTS} areas={empty ? [] : d.areas} />
         )}

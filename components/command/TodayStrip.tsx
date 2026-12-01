@@ -25,7 +25,7 @@ export function TodayStrip({ data }: { data: TodayData }) {
           className="h-full"
         />
       </Link>
-      <Link href="/rotina?aba=tempo" className="min-w-0 rounded-md transition-transform duration-150 active:scale-[0.97]">
+      <Link href="/trabalho?aba=tempo" className="min-w-0 rounded-md transition-transform duration-150 active:scale-[0.97]">
         <StatTile
           label="Foco"
           value={<span className={focusHit ? "neon-volt" : data.focusMinutes > 0 ? "text-plasma" : undefined}>{fmtMin(data.focusMinutes)}</span>}
@@ -33,7 +33,7 @@ export function TodayStrip({ data }: { data: TodayData }) {
           className="h-full"
         />
       </Link>
-      <Link href="/rotina?aba=habitos" className="min-w-0 rounded-md transition-transform duration-150 active:scale-[0.97]">
+      <Link href="/trabalho?aba=habitos" className="min-w-0 rounded-md transition-transform duration-150 active:scale-[0.97]">
         <StatTile
           label="Hábitos"
           value={<span className={habitsHit ? "neon-volt" : undefined}>{data.habitsDone}</span>}

@@ -10,8 +10,8 @@ import { cn } from "@/lib/cn";
 import type { Project, ProjectArea, WorkTask } from "@/lib/data/productivity";
 import { moveInSequence, orderAreaTasks, sequenceStates, type Priority } from "@/lib/metrics/sequence";
 import { fmtHours } from "@/lib/metrics/time";
-import { createTask, setTaskDone, type ActionResult } from "@/app/(app)/rotina/actions";
-import { createArea, deleteArea, reorderArea, setTaskArea, updateArea } from "@/app/(app)/rotina/productivity-actions";
+import { createTask, setTaskDone, type ActionResult } from "@/app/(app)/trabalho/actions";
+import { createArea, deleteArea, reorderArea, setTaskArea, updateArea } from "@/app/(app)/trabalho/productivity-actions";
 
 const field =
   "h-10 w-full min-w-0 rounded-sm border border-line bg-white/[0.04] px-3 text-sm text-text-0 placeholder:text-text-2 focus:border-volt/50 focus:outline-none";

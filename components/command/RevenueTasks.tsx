@@ -7,7 +7,7 @@ import { HudCard } from "@/components/hud/HudCard";
 import { cn } from "@/lib/cn";
 import { addDays } from "@/lib/dates";
 import type { RevenueTask } from "@/lib/data/today";
-import { setTaskDone } from "@/app/(app)/rotina/actions";
+import { setTaskDone } from "@/app/(app)/trabalho/actions";
 
 const WD = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 function due(d: string, today: string): { text: string; late: boolean } {
@@ -39,7 +39,7 @@ export function RevenueTasks({ tasks, doneToday, today }: { tasks: RevenueTask[]
       label="Movem faturamento"
       accent="volt"
       action={
-        <Link href="/rotina" className="text-xs text-text-2 transition-colors hover:text-text-0">
+        <Link href="/trabalho" className="text-xs text-text-2 transition-colors hover:text-text-0">
           Rotina →
         </Link>
       }

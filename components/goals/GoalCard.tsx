@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 import type { Goal, GoalTask } from "@/lib/data/goals";
 import { AREA_LABEL, formatDecimal, goalPace, metricProgress } from "@/lib/metrics/goals";
 import { addGoalTask, setGoalMetric, setGoalStatus, type ActionResult } from "@/app/(app)/objetivos/actions";
-import { setTaskDone } from "@/app/(app)/rotina/actions";
+import { setTaskDone } from "@/app/(app)/trabalho/actions";
 import { GoalForm } from "./GoalForm";
 
 const PACE = {

@@ -9,7 +9,7 @@ import { formatClock, PHASE_LABEL } from "@/lib/metrics/pomodoro";
 import { doNow } from "@/lib/metrics/sequence";
 import { fmtHours } from "@/lib/metrics/time";
 import { projectHex } from "@/lib/projects-palette";
-import { savePomodoroSettings } from "@/app/(app)/rotina/productivity-actions";
+import { savePomodoroSettings } from "@/app/(app)/trabalho/productivity-actions";
 import { useFocus } from "./FocusProvider";
 
 const field =

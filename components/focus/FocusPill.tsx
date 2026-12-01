@@ -17,7 +17,7 @@ export function FocusPill() {
   const f = useFocus();
   const path = usePathname();
   const params = useSearchParams();
-  const onFocusTab = path === "/rotina" && params.get("aba") === "foco";
+  const onFocusTab = path === "/trabalho" && params.get("aba") === "foco";
   const v = f.view;
   if (v.mode === "idle" || onFocusTab) return null;
 
@@ -34,7 +34,7 @@ export function FocusPill() {
       style={{ bottom: "calc(env(safe-area-inset-bottom) + 6rem)" }}
     >
       <Link
-        href="/rotina?aba=foco"
+        href="/trabalho?aba=foco"
         prefetch
         className={cn(
           "glass relative flex h-12 min-w-0 items-center gap-2.5 overflow-hidden rounded-full border py-1 pr-4 pl-1.5 transition-transform duration-150 active:scale-95",
