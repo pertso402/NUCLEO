@@ -1,0 +1,342 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { addDays } from "@/lib/cronograma";
+import { cardapio, clientes, financeiro, hoje, ifood, mesesFinanceiro, semanas, vendas, type Dados, type Periodo } from "@/lib/painel";
+import { CANAL_LABEL } from "@/lib/resultados";
+import { Barras, Calor, corDe, HojeChart, MesesChart, Rosca } from "./charts";
+import { Bar, brl, Card, Delta, dm, Empty, Kpi, mesCurto, pct } from "./ui";
+
+const WD = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const wd = (iso: string) => WD[new Date(`${iso}T12:00:00Z`).getUTCDay()]!;
+const canal = (k: string) => CANAL_LABEL[k] ?? k;
+
+// ------------------------------------------------------------------ Hoje
+
+export function HojeTab({ d, today, horaAgora }: { d: Dados; today: string; horaAgora: number }) {
+  const h = useMemo(() => hoje(d.pedidos, today, horaAgora), [d.pedidos, today, horaAgora]);
+  const sem = useMemo(() => vendas(d.pedidos, "semana", today), [d.pedidos, today]);
+  const ontem = useMemo(() => hoje(d.pedidos, addDays(today, -1), 23), [d.pedidos, today]);
+  return (
+    <div className="flex flex-col gap-3">
+      <Kpi
+        hero
+        accent="volt"
+        label="Vendido hoje"
+        value={brl(h.faturamento)}
+        sub={`${h.pedidos} ${h.pedidos === 1 ? "pedido" : "pedidos"} · ticket ${brl(h.ticket, true)}${h.emAberto ? ` · ${h.emAberto} em andamento` : ""}`}
+        delta={<Delta cur={h.faturamento} prev={h.semanaPassadaAteAgora} suffix={`vs ${wd(today)} passada até ${horaAgora}h`} />}
+      />
+      <Kpi
+        label="Ontem"
+        value={brl(ontem.faturamento)}
+        sub={`${ontem.pedidos} pedidos · ticket ${brl(ontem.ticket, true)}`}
+        delta={<Delta cur={ontem.faturamento} prev={ontem.semanaPassadaAteAgora} suffix={`vs ${wd(addDays(today, -1))} anterior`} />}
+      />
+      <Card label="Ritmo do dia (acumulado)" accent="none">
+        <HojeChart data={h.porHora} horaAgora={horaAgora} />
+        <p className="mt-2 flex gap-4 text-xs text-text-2">
+          <span className="flex items-center gap-1.5">
+            <span className="h-0.5 w-4 bg-volt" /> Hoje
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-0 w-4 border-t border-dashed border-text-2" /> {wd(today)} passada
+          </span>
+        </p>
+      </Card>
+      <div className="grid grid-cols-2 gap-3">
+        <Kpi label="Esta semana" value={brl(sem.cur.faturamento)} sub={`${sem.cur.pedidos} pedidos`} delta={<Delta cur={sem.cur.faturamento} prev={sem.prev.faturamento} suffix="vs mesmo ponto da passada" />} />
+        <Card label="Canais hoje">
+          {h.canais.length === 0 ? (
+            <p className="text-sm text-text-2">Ainda sem vendas.</p>
+          ) : (
+            <ul className="flex flex-col gap-1.5">
+              {h.canais.slice(0, 4).map((c) => (
+                <li key={c.canal} className="flex justify-between text-sm">
+                  <span className="text-text-1">{canal(c.canal)}</span>
+                  <span className="num text-text-0">{c.pedidos}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ Vendas (inclui cardápio)
+
+export function VendasTab({ d, today, periodo }: { d: Dados; today: string; periodo: Periodo }) {
+  const v = useMemo(() => vendas(d.pedidos, periodo, today), [d.pedidos, periodo, today]);
+  const sem = useMemo(() => semanas(d.pedidos, today, 12), [d.pedidos, today]);
+  const card = useMemo(() => cardapio(d.itens, v.range), [d.itens, v.range]);
+  const ifd = useMemo(() => ifood(d.ifood, v.range), [d.ifood, v.range]);
+  const maxCanal = Math.max(1, ...v.cur.porCanal.map((c) => c.cents));
+  const totE = v.cur.entrega.delivery + v.cur.entrega.retirada || 1;
+  const many = v.cur.porDia.length > 10;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-xs text-text-2">
+        {dm(v.range.start)} a {dm(v.range.end)} · comparado com o mesmo trecho do período anterior
+      </p>
+      <div className="grid grid-cols-2 gap-3">
+        <Kpi hero accent="volt" label="Faturamento" value={brl(v.cur.faturamento)} delta={<Delta cur={v.cur.faturamento} prev={v.prev.faturamento} />} />
+        <Kpi label="Pedidos" value={String(v.cur.pedidos)} delta={<Delta cur={v.cur.pedidos} prev={v.prev.pedidos} />} />
+        <Kpi label="Ticket médio" value={brl(v.cur.ticket, true)} delta={<Delta cur={v.cur.ticket} prev={v.prev.ticket} />} />
+        <Kpi accent="ion" label="Vendas de anúncio" value={brl(v.cur.anuncio)} delta={<Delta cur={v.cur.anuncio} prev={v.prev.anuncio} />} />
+        <Kpi accent="plasma" label="Recompra" value={pct(v.cur.recompraPct)} sub="dos pedidos são de quem já comprou" delta={<Delta cur={v.cur.recompraPct} prev={v.prev.recompraPct} />} />
+      </div>
+
+      <Card label="Faturamento por dia">
+        <Barras data={v.cur.porDia.map((x) => ({ k: x.dia, v: x.cents }))} label={(k) => (many ? String(Number(k.slice(8, 10))) : wd(k))} fmtLabel={(k) => `${wd(k)}, ${dm(k)}`} />
+      </Card>
+
+      <Card label="De onde vêm as vendas">
+        {v.cur.porCanal.length === 0 ? (
+          <Empty>Sem vendas no período.</Empty>
+        ) : (
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <Rosca data={v.cur.porCanal.map((c) => ({ nome: canal(c.canal), v: c.cents }))} total={v.cur.faturamento} center="no período" />
+            <ul className="flex flex-1 flex-col gap-2.5">
+              {v.cur.porCanal.map((c, i) => (
+                <li key={c.canal}>
+                  <div className="flex items-baseline justify-between text-sm">
+                    <span className="flex items-center gap-2 text-text-0">
+                      <span className="size-2 rounded-full" style={{ background: corDe(i) }} />
+                      {canal(c.canal)}
+                    </span>
+                    <span className="num text-text-0">
+                      {brl(c.cents)} <span className="text-xs text-text-2">{pct(c.cents / Math.max(1, v.cur.faturamento))}</span>
+                    </span>
+                  </div>
+                  <div className="mt-1 pl-4">
+                    <Bar value={c.cents} max={maxCanal} color={corDe(i)} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {ifd.relatorios > 0 && (
+          <p className="mt-3 border-t border-line pt-3 text-sm text-text-1">
+            <span className="text-text-0">iFood:</span> <span className="num text-text-0">{brl(ifd.cents)}</span> em {ifd.pedidos} pedidos ({ifd.novos} clientes novos) pelos relatórios importados
+          </p>
+        )}
+      </Card>
+
+      <Card label="Quando mais vende">
+        <Calor grid={v.heat} />
+      </Card>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Card label="Delivery × retirada">
+          <div className="flex h-2.5 overflow-hidden rounded-full bg-white/5">
+            <div className="bg-volt" style={{ width: `${(v.cur.entrega.delivery / totE) * 100}%` }} />
+            <div className="bg-ion" style={{ width: `${(v.cur.entrega.retirada / totE) * 100}%` }} />
+          </div>
+          <p className="mt-2 flex justify-between text-sm text-text-1">
+            <span>Delivery {pct(v.cur.entrega.delivery / totE)}</span>
+            <span>Retirada {pct(v.cur.entrega.retirada / totE)}</span>
+          </p>
+        </Card>
+        <Card label="Pagamento">
+          <ul className="flex flex-col gap-1.5 text-sm">
+            {v.cur.pagamento.map((x) => (
+              <li key={x.forma} className="flex justify-between">
+                <span className="text-text-1">{x.label}</span>
+                <span className="num text-text-0">{pct(x.pedidos / Math.max(1, v.cur.pedidos))}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+
+      <Card label="Cardápio · mais vendidos" accent="gold">
+        {card.porQtd.length === 0 ? (
+          <Empty>Sem itens no período.</Empty>
+        ) : (
+          <ol className="flex flex-col gap-2.5">
+            {card.porQtd.map((p, i) => (
+              <li key={p.produto} className="flex items-center gap-3">
+                <span className={`num flex size-6 shrink-0 items-center justify-center rounded-full text-xs ${i < 3 ? "bg-gold/15 text-gold" : "bg-white/5 text-text-2"}`}>{i + 1}</span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-sm text-text-0">{p.produto}</span>
+                  <span className="text-xs text-text-2">{p.categoria}</span>
+                </span>
+                <span className="num text-right text-sm text-text-0">
+                  {p.qtd}
+                  <span className="block text-xs text-text-2">{brl(p.cents)}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+        {card.categorias.length > 1 && (
+          <div className="mt-4 border-t border-line pt-3">
+            <p className="label-instrument mb-2">Por categoria</p>
+            <div className="flex h-2.5 overflow-hidden rounded-full">
+              {card.categorias.map((c, i) => (
+                <div key={c.categoria} style={{ width: `${c.pct * 100}%`, background: corDe(i) }} title={`${c.categoria}: ${pct(c.pct)}`} />
+              ))}
+            </div>
+            <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-text-1">
+              {card.categorias.slice(0, 5).map((c, i) => (
+                <span key={c.categoria} className="flex items-center gap-1">
+                  <span className="size-2 rounded-full" style={{ background: corDe(i) }} />
+                  {c.categoria} {pct(c.pct)}
+                </span>
+              ))}
+            </p>
+          </div>
+        )}
+      </Card>
+
+      <Card label="Últimas 12 semanas">
+        <Barras data={sem.map((s) => ({ k: s.semana, v: s.cents }))} label={(k) => dm(k)} fmtLabel={(k) => `Semana de ${dm(k)}`} />
+      </Card>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ Clientes
+
+export function ClientesTab({ d, today, periodo }: { d: Dados; today: string; periodo: Periodo }) {
+  const v = useMemo(() => vendas(d.pedidos, periodo, today), [d.pedidos, periodo, today]);
+  const c = useMemo(() => clientes(d.pedidos, d.clientes, v.range, today), [d.pedidos, d.clientes, v.range, today]);
+  const maxMes = Math.max(1, ...c.meses.map((m) => m.clientes));
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-2 gap-3">
+        <Kpi hero accent="ion" label="Clientes que compraram" value={String(c.ativos)} sub={`no período · ${c.frequencia.toFixed(1).replace(".", ",")} pedidos por cliente`} />
+        <Kpi accent="volt" label="Novos" value={String(c.novos)} sub="primeira compra no período" />
+        <Kpi accent="plasma" label="Voltaram" value={String(c.recorrentes)} sub="já tinham comprado antes" />
+        <Kpi label="Base cadastrada" value={String(c.base)} sub={`${c.cadastrosNoPeriodo} cadastros no período`} />
+        <Kpi accent="ember" label="Sumidos" value={String(c.sumidos30 + c.sumidos60)} sub={`${c.sumidos30} há 30–60 dias · ${c.sumidos60} há +60`} />
+      </div>
+      <Card label="Clientes por mês (novos × que voltaram)">
+        <ul className="flex flex-col gap-2.5">
+          {c.meses.map((m) => (
+            <li key={m.mes}>
+              <div className="flex justify-between text-sm">
+                <span className="text-text-1 capitalize">{mesCurto(m.mes)}</span>
+                <span className="num text-text-0">
+                  {m.clientes} <span className="text-xs text-text-2">· {m.clientes ? pct(m.recorrentes / m.clientes) : "0%"} voltaram</span>
+                </span>
+              </div>
+              <div className="mt-1 flex h-2 overflow-hidden rounded-full bg-white/5" style={{ width: `${(m.clientes / maxMes) * 100}%` }}>
+                <div className="bg-plasma" style={{ width: `${m.clientes ? (m.recorrentes / m.clientes) * 100 : 0}%` }} />
+                <div className="flex-1 bg-volt" />
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 flex gap-4 text-xs text-text-2">
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-plasma" /> voltaram
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-volt" /> novos
+          </span>
+        </p>
+      </Card>
+      <div className="grid grid-cols-2 gap-3">
+        <Kpi label="Vieram de anúncio" value={String(c.deAnuncio)} sub={`${pct(c.deAnuncio / Math.max(1, c.base))} da base`} />
+        <Kpi label="Por indicação" value={String(c.indicados)} sub={`${pct(c.indicados / Math.max(1, c.base))} da base`} />
+      </div>
+      <p className="px-1 text-xs text-text-2">Números agregados: nenhum nome ou telefone sai do sistema.</p>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ Financeiro
+
+const shiftMes = (iso: string, n: number) => {
+  const dt = new Date(`${iso.slice(0, 7)}-01T12:00:00Z`);
+  dt.setUTCMonth(dt.getUTCMonth() + n);
+  return dt.toISOString().slice(0, 10);
+};
+const MES_LONGO = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+export function FinanceiroTab({ d, today }: { d: Dados; today: string }) {
+  // Nos 3 primeiros dias o mês ainda está vazio: abre no mês passado.
+  const atual = `${today.slice(0, 7)}-01`;
+  const [mes, setMes] = useState(Number(today.slice(8, 10)) <= 3 ? shiftMes(atual, -1) : atual);
+  const f = useMemo(() => financeiro(d, mes, today), [d, mes, today]);
+  const anterior = useMemo(() => financeiro(d, shiftMes(mes, -1), today), [d, mes, today]);
+  const meses = useMemo(() => mesesFinanceiro(d, today, 6), [d, today]);
+  const maxC = Math.max(1, ...f.porCentro.map((c) => c.cents));
+  if (!f.temDespesas) {
+    return <Empty>As despesas ainda não foram lançadas no sistema (contas a pagar). Assim que entrarem, o resultado aparece aqui.</Empty>;
+  }
+  const emAndamento = mes === atual;
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between">
+        <button type="button" aria-label="Mês anterior" onClick={() => setMes(shiftMes(mes, -1))} className="flex size-9 items-center justify-center rounded-full text-text-1 hover:text-text-0 active:scale-90">
+          <ChevronLeft size={18} />
+        </button>
+        <span className="text-sm text-text-0 capitalize">
+          {MES_LONGO[Number(mes.slice(5, 7)) - 1]} {mes.slice(0, 4)}
+          {emAndamento && <span className="text-text-2"> · até hoje</span>}
+        </span>
+        <button
+          type="button"
+          aria-label="Próximo mês"
+          disabled={emAndamento}
+          onClick={() => setMes(shiftMes(mes, 1))}
+          className="flex size-9 items-center justify-center rounded-full text-text-1 hover:text-text-0 active:scale-90 disabled:opacity-25"
+        >
+          <ChevronRight size={18} />
+        </button>
+      </div>
+      <p className="-mt-1 text-xs text-text-2">Caixa: o que entrou menos as contas pagas no mês.</p>
+      <div className="grid grid-cols-2 gap-3">
+        <Kpi
+          hero
+          accent={f.resultado >= 0 ? "volt" : "flare"}
+          label="Resultado do mês"
+          value={brl(f.resultado)}
+          sub={`margem ${pct(f.margem)}`}
+          delta={<Delta cur={f.resultado} prev={anterior.resultado} suffix="vs mês anterior" />}
+        />
+        <Kpi accent="volt" label="Entradas" value={brl(f.entradas)} sub={`loja ${brl(f.vendasLoja)}${f.ifood ? ` · iFood ${brl(f.ifood)}` : ""}${f.empresas ? ` · empresas ${brl(f.empresas)}` : ""}`} />
+        <Kpi accent="flare" label="Despesas pagas" value={brl(f.despesas)} sub={f.aPagar ? `${brl(f.aPagar)} ainda a pagar no mês` : "nada pendente no mês"} />
+      </div>
+      <Card label="Despesas por centro de custo" accent="flare">
+        {f.porCentro.length === 0 ? (
+          <Empty>Nenhuma conta paga neste mês ainda.</Empty>
+        ) : (
+          <ul className="flex flex-col gap-2.5">
+            {f.porCentro.map((c) => (
+              <li key={c.nome}>
+                <div className="flex justify-between text-sm">
+                  <span className="text-text-1">{c.nome}</span>
+                  <span className="num text-text-0">{brl(c.cents)}</span>
+                </div>
+                <div className="mt-1">
+                  <Bar value={c.cents} max={maxC} accent="flare" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+      <Card label="Últimos 6 meses">
+        <MesesChart data={meses} label={(k) => mesCurto(k)} />
+        <p className="mt-2 flex gap-4 text-xs text-text-2">
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-volt" /> entradas
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-flare" /> despesas
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-0.5 w-3 bg-ion" /> resultado
+          </span>
+        </p>
+      </Card>
+    </div>
+  );
+}

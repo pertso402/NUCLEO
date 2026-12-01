@@ -1,13 +1,11 @@
 import { redirect } from "next/navigation";
-import { AutoRefresh } from "@/components/AutoRefresh";
-import { CronogramaView, type Recado } from "@/components/CronogramaView";
-import { ResultadosView } from "@/components/ResultadosView";
-import { Shell, Tabs } from "@/components/Shell";
+import { CronogramaApp } from "@/components/CronogramaApp";
+import type { Recado } from "@/components/CronogramaView";
+import { PainelApp, type Aba } from "@/components/painel/PainelApp";
 import { buildCronograma, isoInSP, type CTask } from "@/lib/cronograma";
-import { getClient, getLogin, listTasks, listUpdates, touch } from "@/lib/db";
-import { demoData, demoPedidos } from "@/lib/demo";
-import { erpConfigured, loadPedidos, loadTopItens } from "@/lib/erp";
-import { ranges, resumir, type Periodo } from "@/lib/resultados";
+import { getClient, getLogin, listTasks, listUpdates, touch, type TaskRow } from "@/lib/db";
+import { demoDados, demoData } from "@/lib/demo";
+import { loadPainel } from "@/lib/erp";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -27,29 +25,40 @@ function when(d: Date, now: Date): string {
   return days === 1 ? "ontem" : `há ${days} dias`;
 }
 
-const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-const PERIODOS: Periodo[] = ["semana", "mes", "30d"];
+const toTask = (r: TaskRow): CTask => ({
+  id: r.id,
+  title: r.title,
+  status: r.status,
+  project_name: r.project_name,
+  area_name: r.area_name,
+  area_position: r.area_position,
+  planned_on: r.planned_on,
+  due_on: r.due_on,
+  done_on: r.completed_at ? isoInSP(r.completed_at) : null,
+  deliverable_url: r.deliverable_url,
+  sequence: r.sequence,
+});
 
+const ABAS: Aba[] = ["hoje", "vendas", "clientes", "financeiro", "arte"];
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+const hourSP = (d: Date) => Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hour12: false }).format(d)) % 24;
+
+/**
+ * Uma ida ao servidor por visita: sessão, cronograma, recados e (se tiver Resultados) o painel inteiro do ERP,
+ * tudo em paralelo. O resto da navegação acontece no aparelho.
+ */
 export default async function HomePage(props: PageProps<"/">) {
   const sp = await props.searchParams;
   const now = new Date();
   const today = isoInSP(now);
-  const aba = one(sp.aba) === "resultados" ? "resultados" : "cronograma";
-  const periodo = (PERIODOS.includes(one(sp.p) as Periodo) ? one(sp.p) : "30d") as Periodo;
+  const aba = (ABAS.includes(one(sp.aba) as Aba) ? one(sp.aba) : "hoje") as Aba;
 
-  // Vitrine local com dados fictícios (só em desenvolvimento): /?demo=1 (&aba=resultados)
+  // Vitrine local com dados fictícios (só em desenvolvimento): /?demo=1 (&simples=1 = cliente só com cronograma)
   if (process.env.NODE_ENV !== "production" && one(sp.demo) === "1") {
     const d = demoData(today);
-    if (aba === "resultados") {
-      const { cur, prev } = ranges(periodo, today);
-      const rows = demoPedidos(today);
-      return (
-        <Shell clientName={d.clientName} tabs={<Tabs active="resultados" />} title="Resultados">
-          <ResultadosView periodo={periodo} range={cur} cur={resumir(rows, cur)} prev={resumir(rows, prev)} top={d.top} configured />
-        </Shell>
-      );
-    }
-    return <CronogramaView clientName={d.clientName} tabs={<Tabs active="cronograma" />} c={buildCronograma(d.tasks, today)} recados={d.recados} />;
+    const c = buildCronograma(d.tasks, today);
+    if (one(sp.simples) === "1") return <CronogramaApp clientName="Padaria Pão Quente" c={c} recados={d.recados} />;
+    return <PainelApp clientName={d.clientName} logoUrl={null} dados={demoDados(today)} cronograma={c} recados={d.recados} today={today} horaAgora={hourSP(now)} initialAba={aba} />;
   }
 
   const session = await requireSession();
@@ -57,54 +66,27 @@ export default async function HomePage(props: PageProps<"/">) {
   // login desativado, cliente desligado ou trocado: a sessão morre na hora
   if (!login || !client || login.client_id !== session.clientId) redirect("/sair");
 
-  const hasResults = client.modules.includes("resultados");
-  const tabs = hasResults ? <Tabs active={aba} /> : undefined;
-
-  if (aba === "resultados" && hasResults) {
-    const { cur, prev } = ranges(periodo, today);
-    const source = client.erp_source ?? "";
-    const [rows, top] = await Promise.all([
-      loadPedidos(source, prev.start, cur.end).catch(() => []),
-      loadTopItens(source, cur).catch(() => []),
-      touch(login.id, `/resultados?p=${periodo}`),
-    ]);
-    return (
-      <>
-        <AutoRefresh seconds={60} />
-        <Shell clientName={client.name} brandColor={client.brand_color} logoUrl={client.logo_url} tabs={tabs} title="Resultados">
-          <ResultadosView periodo={periodo} range={cur} cur={resumir(rows, cur)} prev={resumir(rows, prev)} top={top} configured={erpConfigured(client.erp_source)} />
-        </Shell>
-      </>
-    );
-  }
-
-  const [rows, updates] = await Promise.all([listTasks(client.id), listUpdates(client.id), touch(login.id, "/")]);
-  const tasks: CTask[] = rows.map((r) => ({
-    id: r.id,
-    title: r.title,
-    status: r.status,
-    project_name: r.project_name,
-    area_name: r.area_name,
-    area_position: r.area_position,
-    planned_on: r.planned_on,
-    due_on: r.due_on,
-    done_on: r.completed_at ? isoInSP(r.completed_at) : null,
-    deliverable_url: r.deliverable_url,
-    sequence: r.sequence,
-  }));
+  const hasResults = client.modules.includes("resultados") && Boolean(client.erp_source);
+  const [rows, updates, dados] = await Promise.all([
+    listTasks(client.id),
+    listUpdates(client.id),
+    hasResults ? loadPainel(client.erp_source!, today).catch((e) => (console.error("painel ERP", e), null)) : Promise.resolve(null),
+    touch(login.id, `/${aba}`),
+  ]);
+  const c = buildCronograma(rows.map(toTask), today);
   const recados: Recado[] = updates.map((u) => ({ id: u.id, body: u.body, link_url: u.link_url, when: when(u.created_at, now) }));
 
+  if (!hasResults) return <CronogramaApp clientName={client.name} logoUrl={client.logo_url} c={c} recados={recados} />;
   return (
-    <>
-      <AutoRefresh />
-      <CronogramaView
-        clientName={client.name}
-        brandColor={client.brand_color}
-        logoUrl={client.logo_url}
-        tabs={tabs}
-        c={buildCronograma(tasks, today)}
-        recados={recados}
-      />
-    </>
+    <PainelApp
+      clientName={client.name}
+      logoUrl={client.logo_url}
+      dados={dados}
+      cronograma={c}
+      recados={recados}
+      today={today}
+      horaAgora={hourSP(now)}
+      initialAba={aba}
+    />
   );
 }

@@ -1,11 +1,11 @@
 import "server-only";
 import postgres from "postgres";
-import type { ItemRow, PedidoRow, Range } from "./resultados";
+import type { Dados } from "./painel";
 
 /**
- * ERPs dos clientes (só leitura). Cada `erp_source` do cliente aponta para uma variável
- * `ERP_<SOURCE>_DB_URL` com o papel `relatorio_reader`, que só enxerga o schema `relatorio`
- * (sem dados pessoais). Cache de 60 s: os números não mudam a cada segundo.
+ * ERPs dos clientes (só leitura). Cada `erp_source` aponta para `ERP_<SOURCE>_DB_URL` com o papel
+ * `relatorio_reader`, que só enxerga o schema `relatorio` (sem dados pessoais).
+ * Carga única para o painel inteiro, com cache de 60 s por instância.
  */
 const pools = new Map<string, ReturnType<typeof postgres>>();
 
@@ -15,7 +15,7 @@ function pool(source: string): ReturnType<typeof postgres> | null {
   if (!url) return null;
   let p = pools.get(source);
   if (!p) {
-    p = postgres(url, { prepare: false, max: 2, idle_timeout: 20, connect_timeout: 10, ssl: "require" });
+    p = postgres(url, { prepare: false, max: 3, idle_timeout: 30, connect_timeout: 10, ssl: "require" });
     pools.set(source, p);
   }
   return p;
@@ -25,34 +25,40 @@ export function erpConfigured(source: string | null): boolean {
   return Boolean(source && pool(source));
 }
 
-const cache = new Map<string, { at: number; data: unknown }>();
-async function cached<T>(key: string, fn: () => Promise<T>): Promise<T> {
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < 60_000) return hit.data as T;
-  const data = await fn();
-  cache.set(key, { at: Date.now(), data });
+const cache = new Map<string, { at: number; data: Dados }>();
+
+/** Tudo o que o painel precisa, numa ida só (6 consultas em paralelo). */
+export async function loadPainel(source: string, today: string): Promise<Dados | null> {
+  const sql = pool(source);
+  if (!sql) return null;
+  const hit = cache.get(source);
+  if (hit && Date.now() - hit.at < 60_000) return hit.data;
+
+  const d400 = new Date(Date.parse(`${today}T12:00:00Z`) - 400 * 86_400_000).toISOString().slice(0, 10);
+  const d120 = new Date(Date.parse(`${today}T12:00:00Z`) - 120 * 86_400_000).toISOString().slice(0, 10);
+  const [pedidos, itens, clientes, ifood, despesas, recebimentos] = await Promise.all([
+    sql`select dia::text as dia, hora, dia_semana, canal, tipo_entrega, forma_pagamento, status,
+               total_cents::int as total_cents, cliente_pedido_n::int as cliente_pedido_n, cliente_ref,
+               cliente_indicado, cliente_veio_de_anuncio
+        from relatorio.pedidos where dia >= ${d400}`,
+    sql`select dia::text as dia, produto, categoria, sum(quantidade)::int as quantidade, sum(total_cents)::int as total_cents
+        from relatorio.itens where dia >= ${d120} group by dia, produto, categoria`,
+    sql`select cliente_ref, cadastro_dia::text as cadastro_dia, veio_de_anuncio, indicado from relatorio.clientes`,
+    sql`select periodo_inicio::text as periodo_inicio, periodo_fim::text as periodo_fim, pedidos, valor_cents::int as valor_cents,
+               taxa_entrega_cents::int as taxa_entrega_cents, novos_clientes from relatorio.ifood`,
+    sql`select competencia::text as competencia, pago_dia::text as pago_dia, status, valor_cents::int as valor_cents, centro, recorrente
+        from relatorio.despesas where coalesce(pago_dia, competencia) >= ${d400}`,
+    sql`select competencia::text as competencia, pago_dia::text as pago_dia, valor_cents::int as valor_cents
+        from relatorio.recebimentos where coalesce(pago_dia, competencia) >= ${d400}`,
+  ]);
+  const data = {
+    pedidos: [...pedidos],
+    itens: [...itens],
+    clientes: [...clientes],
+    ifood: [...ifood],
+    despesas: [...despesas],
+    recebimentos: [...recebimentos],
+  } as unknown as Dados;
+  cache.set(source, { at: Date.now(), data });
   return data;
-}
-
-export async function loadPedidos(source: string, from: string, to: string): Promise<PedidoRow[]> {
-  const sql = pool(source);
-  if (!sql) return [];
-  return cached(`p:${source}:${from}:${to}`, async () => {
-    const rows = await sql<PedidoRow[]>`
-      select dia::text as dia, canal, tipo_entrega, forma_pagamento, status, total_cents::int as total_cents, cliente_pedido_n::int as cliente_pedido_n
-      from relatorio.pedidos where dia between ${from} and ${to}`;
-    return [...rows];
-  });
-}
-
-export async function loadTopItens(source: string, r: Range, limit = 5): Promise<ItemRow[]> {
-  const sql = pool(source);
-  if (!sql) return [];
-  return cached(`i:${source}:${r.start}:${r.end}`, async () => {
-    const rows = await sql<ItemRow[]>`
-      select produto, sum(quantidade)::int as quantidade, sum(total_cents)::int as total_cents
-      from relatorio.itens where dia between ${r.start} and ${r.end}
-      group by produto order by sum(quantidade) desc limit ${limit}`;
-    return [...rows];
-  });
 }

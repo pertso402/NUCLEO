@@ -4,10 +4,10 @@ import { useActionState } from "react";
 import { changePassword, login, type FormState } from "@/app/login/actions";
 
 const input =
-  "h-12 w-full rounded-lg border border-line bg-white px-4 text-base text-ink placeholder:text-ink-3 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20";
-const label = "text-sm font-medium text-ink-2";
+  "h-12 w-full rounded-sm border border-line bg-white/[0.04] px-4 text-base text-text-0 placeholder:text-text-2 focus:border-volt/50 focus:outline-none";
+const label = "label-instrument";
 const button =
-  "h-12 w-full rounded-lg bg-brand text-base font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-brand-dark active:scale-[0.98] disabled:opacity-60";
+  "h-12 w-full rounded-sm bg-volt text-base font-semibold text-bg-0 shadow-[0_0_10px_rgba(200,255,46,0.35)] transition-[box-shadow,transform] duration-150 hover:shadow-glow-volt active:scale-[0.98] disabled:opacity-60";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState<FormState, FormData>(login, { error: null });
@@ -22,7 +22,7 @@ export function LoginForm() {
         <input name="senha" type="password" autoComplete="current-password" required className={input} />
       </label>
       {state.error && (
-        <p role="alert" className="rounded-lg bg-brand/10 px-3 py-2 text-sm text-brand-dark">
+        <p role="alert" className="rounded-sm border border-flare/40 bg-flare/10 px-3 py-2 text-sm text-flare">
           {state.error}
         </p>
       )}
@@ -46,7 +46,7 @@ export function ChangePasswordForm() {
         <input name="confirma" type="password" autoComplete="new-password" minLength={6} required className={input} />
       </label>
       {state.error && (
-        <p role="alert" className="rounded-lg bg-brand/10 px-3 py-2 text-sm text-brand-dark">
+        <p role="alert" className="rounded-sm border border-flare/40 bg-flare/10 px-3 py-2 text-sm text-flare">
           {state.error}
         </p>
       )}

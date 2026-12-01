@@ -35,10 +35,10 @@ export function LiveDot() {
     return () => clearInterval(t);
   }, []);
   return (
-    <span className="flex items-center gap-1.5 text-xs text-white/60">
+    <span className="flex items-center gap-1.5 text-xs text-text-2">
       <span className="relative flex size-2">
-        <span className="absolute inset-0 animate-ping rounded-full bg-green-400/60" />
-        <span className="relative size-2 rounded-full bg-green-400" />
+        <span className="absolute inset-0 animate-ping rounded-full bg-volt/50 [animation-duration:2.4s]" />
+        <span className="relative size-2 rounded-full bg-volt" />
       </span>
       {label}
     </span>
