@@ -35,6 +35,8 @@ export interface ProjectArea {
   /** As tarefas seguem uma ordem; só a primeira aberta é a próxima. */
   sequential: boolean;
   position: number;
+  /** Portal do Cliente: departamento aparece para o cliente. */
+  client_visible: boolean;
 }
 
 export interface ProjectStats extends Project {
@@ -61,6 +63,12 @@ export interface WorkTask {
   area_id: string | null;
   /** Posição na sequência do departamento. */
   sequence: number | null;
+  /** Portal: null = herda do departamento. */
+  client_visible: boolean | null;
+  client_title: string | null;
+  deliverable_url: string | null;
+  /** Dia planejado no cronograma (≠ prazo). */
+  planned_on: ISODate | null;
   /** Minutos já registrados nessa tarefa. */
   trackedMinutes: number;
 }
@@ -78,8 +86,8 @@ export interface OpenFocus {
 export const PROJECT_COLS =
   "id, name, kind, status, color, description, lead_id, goal_id, weekly_hours_goal, deadline, position, priority";
 const TASK_COLS =
-  "id, title, notes, due_on, status, moves_revenue, priority, completed_at, goal_id, project_id, estimate_minutes, area_id, sequence";
-const AREA_COLS = "id, project_id, name, priority, sequential, position";
+  "id, title, notes, due_on, status, moves_revenue, priority, completed_at, goal_id, project_id, estimate_minutes, area_id, sequence, client_visible, client_title, deliverable_url, planned_on";
+const AREA_COLS = "id, project_id, name, priority, sequential, position, client_visible";
 export const ENTRY_COLS = "id, started_at, ended_at, is_focus, project_id, task_id, kind, label, planned_minutes";
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));

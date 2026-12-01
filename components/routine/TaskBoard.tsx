@@ -14,6 +14,8 @@ import { fmtHours } from "@/lib/metrics/time";
 import { projectHex } from "@/lib/projects-palette";
 import { createTask, dropTask, setTaskDone, updateTask, type ActionResult } from "@/app/(app)/trabalho/actions";
 import { setTaskDoing } from "@/app/(app)/trabalho/productivity-actions";
+import { updateTaskPortal } from "@/app/(app)/trabalho/portal-actions";
+import { clientSees, visibilityReason } from "@/lib/metrics/portal";
 
 const field =
   "h-11 w-full min-w-0 rounded-sm border border-line bg-white/[0.04] px-3 text-base text-text-0 placeholder:text-text-2 focus:border-volt/50 focus:outline-none";
@@ -580,6 +582,12 @@ export function TaskEditor({
   const [estimate, setEstimate] = useState(task.estimate_minutes ? String(task.estimate_minutes) : "");
   const [priority, setPriority] = useState(task.priority);
   const [area, setArea] = useState(task.area_id ?? "");
+  // Portal do Cliente
+  const [cv, setCv] = useState<"" | "sim" | "nao">(task.client_visible === null ? "" : task.client_visible ? "sim" : "nao");
+  const [clientTitle, setClientTitle] = useState(task.client_title ?? "");
+  const [deliverable, setDeliverable] = useState(task.deliverable_url ?? "");
+  const [planned, setPlanned] = useState(task.planned_on ?? "");
+  const [showClient, setShowClient] = useState(Boolean(task.client_title || task.deliverable_url || task.planned_on || task.client_visible !== null));
   const [confirmDrop, setConfirmDrop] = useState(false);
   const projectAreas = areas.filter((a) => a.project_id === project);
   const [pending, start] = useTransition();
@@ -598,8 +606,19 @@ export function TaskEditor({
       onSubmit={(e) => {
         e.preventDefault();
         const est = estimate.trim() ? Math.round(Number(estimate)) : null;
-        act(() =>
-          updateTask(task.id, {
+        const portalPatch = {
+          client_visible: cv === "" ? null : cv === "sim",
+          client_title: clientTitle.trim() || null,
+          deliverable_url: deliverable.trim() || null,
+          planned_on: planned || null,
+        };
+        const portalChanged =
+          portalPatch.client_visible !== task.client_visible ||
+          portalPatch.client_title !== task.client_title ||
+          portalPatch.deliverable_url !== task.deliverable_url ||
+          portalPatch.planned_on !== task.planned_on;
+        act(async () => {
+          const r = await updateTask(task.id, {
             title,
             due_on: due || null,
             moves_revenue: money,
@@ -608,8 +627,9 @@ export function TaskEditor({
             // departamento só vale se for do projeto escolhido
             area_id: projectAreas.some((a) => a.id === area) ? area : null,
             estimate_minutes: est && est > 0 ? est : null,
-          }),
-        );
+          });
+          return r.ok && portalChanged ? updateTaskPortal(task.id, portalPatch) : r;
+        });
       }}
       className="flex flex-col gap-2.5"
     >
@@ -668,6 +688,50 @@ export function TaskEditor({
         </select>
       )}
       <PriorityPicker value={priority} onChange={setPriority} kind="task" />
+      {project && (
+        <div className="rounded-md border border-line">
+          <button
+            type="button"
+            onClick={() => setShowClient(!showClient)}
+            aria-expanded={showClient}
+            className="flex w-full items-center justify-between px-3 py-2 text-left text-xs text-text-1"
+          >
+            <span>
+              Para o cliente ·{" "}
+              {(() => {
+                const draft = { ...task, area_id: projectAreas.some((a) => a.id === area) ? area : null, moves_revenue: money, client_visible: cv === "" ? null : cv === "sim" };
+                const areaVis = areas.find((a) => a.id === draft.area_id)?.client_visible;
+                return (
+                  <span className={clientSees(draft, areaVis) ? "text-ion" : "text-text-2"}>
+                    {clientSees(draft, areaVis) ? "aparece" : "interna"} ({visibilityReason(draft, areaVis)})
+                  </span>
+                );
+              })()}
+            </span>
+            <span className="text-text-2">{showClient ? "−" : "+"}</span>
+          </button>
+          {showClient && (
+            <div className="flex flex-col gap-2 border-t border-line p-3">
+              <select value={cv} onChange={(e) => setCv(e.target.value as "" | "sim" | "nao")} aria-label="Cliente vê" className={cn(field, "h-10 appearance-none text-sm")}>
+                <option value="">Seguir o departamento</option>
+                <option value="sim">Mostrar para o cliente</option>
+                <option value="nao">Esconder do cliente</option>
+              </select>
+              <input value={clientTitle} onChange={(e) => setClientTitle(e.target.value)} placeholder="Título para o cliente (opcional)" aria-label="Título para o cliente" maxLength={200} className={cn(field, "h-10 text-sm")} />
+              <input value={deliverable} onChange={(e) => setDeliverable(e.target.value)} placeholder="Link da entrega (https://…)" aria-label="Link da entrega" className={cn(field, "h-10 text-sm")} />
+              <label className="flex items-center gap-2 text-xs text-text-2">
+                Dia planejado
+                <input type="date" value={planned} onChange={(e) => setPlanned(e.target.value)} aria-label="Dia planejado" className="num h-9 rounded-full border border-line bg-white/[0.04] px-3 text-sm text-text-0 focus:outline-none" />
+                {planned && (
+                  <button type="button" onClick={() => setPlanned("")} className="text-text-2 hover:text-text-0">
+                    limpar
+                  </button>
+                )}
+              </label>
+            </div>
+          )}
+        </div>
+      )}
       {task.trackedMinutes > 0 && <p className="num text-xs text-text-2">Registrado até agora: {fmtHours(task.trackedMinutes)}</p>}
       <div className="flex items-center gap-2">
         <Button type="submit" disabled={pending || !title.trim()}>
