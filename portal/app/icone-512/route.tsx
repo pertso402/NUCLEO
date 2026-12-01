@@ -1,7 +1,11 @@
 import { ImageResponse } from "next/og";
+import { currentClient } from "@/lib/brand";
 import { Mark } from "../apple-icon";
 
-/** Ícone 512 do PWA (Android/instalação). */
-export function GET() {
-  return new ImageResponse(<Mark size={512} />, { width: 512, height: 512 });
+export const dynamic = "force-dynamic";
+
+/** Ícone 512 do PWA com a inicial do negócio. */
+export async function GET() {
+  const c = await currentClient();
+  return new ImageResponse(<Mark size={512} letter={c?.name} color={c?.brand_color} />, { width: 512, height: 512 });
 }

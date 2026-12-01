@@ -1,12 +1,22 @@
 import { redirect } from "next/navigation";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { CronogramaView, type Recado } from "@/components/CronogramaView";
+import { ResultadosView } from "@/components/ResultadosView";
+import { Shell, Tabs } from "@/components/Shell";
 import { buildCronograma, isoInSP, type CTask } from "@/lib/cronograma";
 import { getClient, getLogin, listTasks, listUpdates, touch } from "@/lib/db";
-import { demoData } from "@/lib/demo";
+import { demoData, demoPedidos } from "@/lib/demo";
+import { erpConfigured, loadPedidos, loadTopItens } from "@/lib/erp";
+import { ranges, resumir, type Periodo } from "@/lib/resultados";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata() {
+  const { currentClient } = await import("@/lib/brand");
+  const c = await currentClient();
+  return { title: c?.name ?? "Acompanhamento" };
+}
 
 function when(d: Date, now: Date): string {
   const min = Math.round((now.getTime() - d.getTime()) / 60_000);
@@ -17,20 +27,56 @@ function when(d: Date, now: Date): string {
   return days === 1 ? "ontem" : `há ${days} dias`;
 }
 
-export default async function CronogramaPage(props: PageProps<"/">) {
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+const PERIODOS: Periodo[] = ["semana", "mes", "30d"];
+
+export default async function HomePage(props: PageProps<"/">) {
+  const sp = await props.searchParams;
   const now = new Date();
   const today = isoInSP(now);
+  const aba = one(sp.aba) === "resultados" ? "resultados" : "cronograma";
+  const periodo = (PERIODOS.includes(one(sp.p) as Periodo) ? one(sp.p) : "30d") as Periodo;
 
-  // Vitrine local com dados fictícios (só em desenvolvimento): /?demo=1
-  if (process.env.NODE_ENV !== "production" && (await props.searchParams).demo === "1") {
+  // Vitrine local com dados fictícios (só em desenvolvimento): /?demo=1 (&aba=resultados)
+  if (process.env.NODE_ENV !== "production" && one(sp.demo) === "1") {
     const d = demoData(today);
-    return <CronogramaView clientName={d.clientName} c={buildCronograma(d.tasks, today)} recados={d.recados} />;
+    if (aba === "resultados") {
+      const { cur, prev } = ranges(periodo, today);
+      const rows = demoPedidos(today);
+      return (
+        <Shell clientName={d.clientName} tabs={<Tabs active="resultados" />} title="Resultados">
+          <ResultadosView periodo={periodo} range={cur} cur={resumir(rows, cur)} prev={resumir(rows, prev)} top={d.top} configured />
+        </Shell>
+      );
+    }
+    return <CronogramaView clientName={d.clientName} tabs={<Tabs active="cronograma" />} c={buildCronograma(d.tasks, today)} recados={d.recados} />;
   }
 
   const session = await requireSession();
   const [login, client] = await Promise.all([getLogin(session.loginId), getClient(session.clientId)]);
   // login desativado, cliente desligado ou trocado: a sessão morre na hora
   if (!login || !client || login.client_id !== session.clientId) redirect("/sair");
+
+  const hasResults = client.modules.includes("resultados");
+  const tabs = hasResults ? <Tabs active={aba} /> : undefined;
+
+  if (aba === "resultados" && hasResults) {
+    const { cur, prev } = ranges(periodo, today);
+    const source = client.erp_source ?? "";
+    const [rows, top] = await Promise.all([
+      loadPedidos(source, prev.start, cur.end).catch(() => []),
+      loadTopItens(source, cur).catch(() => []),
+      touch(login.id, `/resultados?p=${periodo}`),
+    ]);
+    return (
+      <>
+        <AutoRefresh seconds={60} />
+        <Shell clientName={client.name} brandColor={client.brand_color} logoUrl={client.logo_url} tabs={tabs} title="Resultados">
+          <ResultadosView periodo={periodo} range={cur} cur={resumir(rows, cur)} prev={resumir(rows, prev)} top={top} configured={erpConfigured(client.erp_source)} />
+        </Shell>
+      </>
+    );
+  }
 
   const [rows, updates] = await Promise.all([listTasks(client.id), listUpdates(client.id), touch(login.id, "/")]);
   const tasks: CTask[] = rows.map((r) => ({
@@ -51,7 +97,14 @@ export default async function CronogramaPage(props: PageProps<"/">) {
   return (
     <>
       <AutoRefresh />
-      <CronogramaView clientName={client.name} c={buildCronograma(tasks, today)} recados={recados} />
+      <CronogramaView
+        clientName={client.name}
+        brandColor={client.brand_color}
+        logoUrl={client.logo_url}
+        tabs={tabs}
+        c={buildCronograma(tasks, today)}
+        recados={recados}
+      />
     </>
   );
 }

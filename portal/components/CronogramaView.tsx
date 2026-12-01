@@ -1,5 +1,5 @@
 import { ArrowUpRight, Check, CircleDashed, LoaderCircle, Megaphone } from "lucide-react";
-import { Brand } from "@/components/Brand";
+import { Brand, brandStyle } from "@/components/Brand";
 import { LiveDot } from "@/components/AutoRefresh";
 import { weekTitle, type Cronograma, type CTask } from "@/lib/cronograma";
 
@@ -11,17 +11,32 @@ export interface Recado {
 }
 
 /** Tela única do cliente: a semana em destaque, a fila, recados e entregas. Pouco texto, status em cor. */
-export function CronogramaView({ clientName, c, recados }: { clientName: string; c: Cronograma; recados: Recado[] }) {
+export function CronogramaView({
+  clientName,
+  brandColor,
+  logoUrl,
+  c,
+  recados,
+  tabs,
+}: {
+  clientName: string;
+  brandColor?: string | null;
+  logoUrl?: string | null;
+  c: Cronograma;
+  recados: Recado[];
+  /** Abas (Cronograma · Resultados) quando o cliente tem resultados. */
+  tabs?: React.ReactNode;
+}) {
   const pct = c.week.total ? c.week.done / c.week.total : 0;
   const empty = c.week.total === 0 && c.queue.length === 0 && c.recent.length === 0;
 
   return (
-    <div className="min-h-dvh bg-paper">
+    <div className="min-h-dvh bg-paper" style={brandStyle(brandColor)}>
       {/* topo */}
       <header className="relative overflow-hidden bg-dark px-5 pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-12 text-white">
         <span aria-hidden className="absolute -right-16 -bottom-9 h-14 w-[75%] -rotate-6 bg-gradient-to-r from-brand to-brand-dark" />
         <div className="relative mx-auto flex max-w-2xl items-center justify-between">
-          <Brand tone="light" />
+          <Brand name={clientName} logoUrl={logoUrl} tone="light" />
           <form action="/sair" method="post">
             <button type="submit" className="text-xs text-white/60 hover:text-white">
               Sair
@@ -29,7 +44,7 @@ export function CronogramaView({ clientName, c, recados }: { clientName: string;
           </form>
         </div>
         <div className="relative mx-auto mt-6 max-w-2xl">
-          <p className="text-sm text-white/60">{clientName}</p>
+          {tabs}
           <h1 className="text-2xl font-bold">Esta semana · {weekTitle(c.week.start, c.week.end)}</h1>
           <div className="mt-4 flex items-end justify-between gap-4">
             <p>
@@ -158,7 +173,7 @@ export function CronogramaView({ clientName, c, recados }: { clientName: string;
         )}
 
         <footer className="pt-2 text-center text-xs text-ink-3">
-          Atualiza sozinho · feito pela <span className="font-semibold text-ink-2">ART<span className="text-brand">e</span></span>
+          Atualiza sozinho · acompanhamento feito pela ARTe
         </footer>
       </main>
     </div>

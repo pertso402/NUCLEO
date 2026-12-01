@@ -5,10 +5,10 @@ import "./globals.css";
 const space = Space_Grotesk({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-space", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "ARTe · Clientes", template: "%s · ARTe" },
-  description: "Cronograma e entregas da ARTe em tempo real.",
+  title: { default: "Acompanhamento", template: "%s" },
+  description: "Cronograma e entregas em tempo real.",
   robots: { index: false, follow: false },
-  appleWebApp: { capable: true, title: "ARTe", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = { themeColor: "#0A0A0A", width: "device-width", initialScale: 1, viewportFit: "cover" };

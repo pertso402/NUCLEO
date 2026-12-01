@@ -1,9 +1,10 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { CLIENT_COOKIE } from "@/lib/brand";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { findLogin, getLogin, loginResult, setPassword } from "@/lib/db";
+import { findLogin, getClient, getLogin, loginResult, setPassword } from "@/lib/db";
 import { DUMMY_HASH, hashPassword, verifyPassword } from "@/lib/password";
 import { createSession, readSession } from "@/lib/session";
 
@@ -40,6 +41,9 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
   if (!ok) return { error: GENERIC };
 
   await createSession({ loginId: row.id, clientId: row.client_id, mustChange: row.must_change_password });
+  // lembra o negócio neste aparelho: a próxima tela de login já abre com o nome dele
+  const client = await getClient(row.client_id);
+  if (client) (await cookies()).set(CLIENT_COOKIE, client.slug, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 60 * 60 * 24 * 365, path: "/" });
   redirect(row.must_change_password ? "/trocar-senha" : "/");
 }
 
