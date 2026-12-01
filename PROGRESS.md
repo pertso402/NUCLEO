@@ -4,7 +4,7 @@
 > registre decisões e escreva uma linha no Log. Uma fase só termina quando todos os critérios de aceite passam.
 
 **Fase atual:** 3 (aceite das Fases 1 e 2 pendente — ver Bloqueios; o Peter pediu para seguir e deixar o crédito da OpenAI para depois)
-**Próxima tarefa:** C.4 — Peter roda o SQL do ERP (`portal/erp/chapelao/001_relatorio.sql` + senha) no Supabase do Chapelão → eu ligo `ERP_CHAPELAO_DB_URL` e ativo Resultados no cliente. Depois: custos e líquido (ler `relatorio._estrutura`), C.4.0 (vazamento).
+**Próxima tarefa:** custos e lucro líquido do Chapelão — Peter roda `portal/erp/chapelao/002_estrutura.sql` no ERP → leio as colunas das tabelas de custo/iFood e monto as views. Depois C.4.0 (vazamento de `clientes`/`pedidos` pela chave pública).
 
 ---
 
@@ -276,3 +276,4 @@ Arquitetura: `docs/PORTAL-CLIENTES.md`.
 | 2026-12-01 | C.3 (parcial) | App do portal: login (bloqueio do banco + limite por IP), criar senha no 1º acesso, cronograma da semana (dias, em andamento, entregues com link), próximas etapas na ordem da sequência, recados, entregas de 30 dias, próximas semanas, PWA com ícones ARTe, cabeçalhos de segurança. Publicado em arte-clientes.vercel.app. 304 testes (4 do cronograma). Falta a senha do papel do banco. |
 | 2026-12-01 | C.3 ✓ | Peter deu login ao `portal_reader`. Pooler `aws-1-us-east-2` (porta 6543); conferido que o papel lê `portal.*` e é barrado em `public.tasks` (42501). `PORTAL_DB_URL` só nas variáveis da Vercel (arquivos temporários com a senha apagados). Login em produção com usuário inexistente responde "Usuário ou senha incorretos" (banco + argon2 ok), sem erros nos logs. |
 | 2026-12-01 | portal: marca do cliente + Resultados | Nome/cor/ícone do negócio no portal; aba Resultados (faturamento, pedidos, ticket, recompra, vendas de anúncio, por dia, por canal, delivery × retirada, pagamento, mais vendidos, comparação com o período anterior). SQL do ERP validado em PGlite (sem dados pessoais; papel não lê `clientes`). Publicado; falta o Peter rodar o SQL no ERP. 307 testes. |
+| 2026-12-01 | Resultados ligados | Peter rodou o SQL no ERP. `relatorio_reader` lê só `relatorio.*` (barrado em `clientes`); URL só na Vercel, arquivos temporários com senha apagados. Cliente do portal ativado com Resultados e ERP `chapelao`; números conferidos com dados reais do ERP. `_estrutura` voltou vazia (information_schema filtra por permissão) → `002_estrutura.sql` usa pg_catalog (validado em PGlite). |
