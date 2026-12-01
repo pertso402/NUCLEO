@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "nucleo-dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 }
+    { "name": "nucleo-dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 },
+    { "name": "portal-dev", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "portal", "run", "dev"], "port": 3100 }
   ]
 }

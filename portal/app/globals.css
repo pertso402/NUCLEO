@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+/* Portal do Cliente · identidade ARTe (laranja #FF4D00, Space Grotesk, preto e claro, cortes diagonais). */
+@theme {
+  --color-brand: #ff4d00;
+  --color-brand-light: #ff7a33;
+  --color-brand-dark: #cc3300;
+  --color-dark: #0a0a0a;
+  --color-paper: #f5f3f2;
+  --color-line: #e5e2e0;
+  --color-ink: #0a0a0a;
+  --color-ink-2: #55504c;
+  --color-ink-3: #8f8883;
+  --color-done: #15803d;
+  --color-doing: #ff4d00;
+  --font-sans: var(--font-space), system-ui, sans-serif;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}

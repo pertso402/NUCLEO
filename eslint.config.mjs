@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Portal do Cliente: app separado com lint próprio (portal/eslint.config.mjs)
+    "portal/**",
   ]),
 ]);
 
