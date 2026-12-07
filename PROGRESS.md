@@ -4,7 +4,7 @@
 > registre decisões e escreva uma linha no Log. Uma fase só termina quando todos os critérios de aceite passam.
 
 **Fase atual:** 3 (aceite das Fases 1 e 2 pendente — ver Bloqueios; o Peter pediu para seguir e deixar o crédito da OpenAI para depois)
-**Próxima tarefa:** Peter roda no ERP o `portal/erp/chapelao/004_custos_e_apps.sql` e, em seguida, o arquivo local com os fechamentos reais de iFood/Keeta (fora do repositório) → conferir o Resultado com dados reais. Depois: fechamentos a partir de 15/11, custos de bebidas/doces e despesas fixas; C.4.0 (vazamento).
+**Próxima tarefa:** fechamentos de iFood/Keeta a partir de 15/11 (Peter manda os dados; eu gravo pelo conector), custos de bebidas/doces e despesas fixas; C.4.0 (fechar leitura pública de `clientes`/`pedidos`/`cupons` no ERP — agora dá para fazer pelo conector, olhando o cardápio antes).
 
 ---
 
@@ -282,3 +282,4 @@ Arquitetura: `docs/PORTAL-CLIENTES.md`.
 | 2026-12-01 | painel premium | Views novas no ERP (`003_painel.sql`: pedidos com hora/dia da semana/cliente anônimo, itens com categoria, clientes, iFood, despesas por centro de custo, recebimentos) validadas em PGlite sem dado pessoal. Portal redesenhado no visual do NÚCLEO com abas instantâneas, gráficos (ritmo do dia, por dia, canais, mapa de horários, 12 semanas, entradas × despesas), cardápio, clientes (novos, voltaram, sumidos, mês a mês) e caixa com navegação por mês. 312 testes. Publicado; dados reais esperam o SQL 003. |
 | 2026-12-01 | painel ligado | Peter rodou o `003_painel.sql`; senha nova do `relatorio_reader` na Vercel (arquivos temporários apagados). Conferido com dados reais: todas as abas calculam. Consultas em paralelo no pooler do ERP ficavam presas → `lib/erp.ts` usa 1 conexão e consultas em sequência. ERP sem contas a pagar lançadas (Caixa mostra aviso) e último relatório do iFood é de agosto. |
 | 2026-12-06 | resultado + apps | SQL `004_custos_e_apps.sql` (premissas, fechamentos, custos extras, marmitas por dia) validado em PGlite e idempotente. App: aba Resultado com o passo a passo da sobra e 6 meses; Vendas com diretas numa linha + iFood/Keeta. Carga do ERP tolera o 004 ainda não aplicado. 314 testes. Publicado. |
+| 2026-12-07 | resultado ligado | 004 e fechamentos 14/10–14/11 gravados no ERP. Conferido pelo servidor do portal (rota temporária protegida por token, já removida, e variável apagada): faturamento, taxas, marmitas e sacola+lacre batem exatamente com a planilha; diferença da sobra é só o novo CMV (35%) e o isopor (R$ 0,60). O conector do Supabase passou a enxergar o projeto ERP-CHAPELAO: próximas mudanças no ERP podem ser feitas direto. |
