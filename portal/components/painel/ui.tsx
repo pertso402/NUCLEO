@@ -117,3 +117,26 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="rounded-md border border-dashed border-line px-4 py-6 text-center text-sm text-text-2">{children}</p>;
 }
+
+/** Duas datas (início e fim) para escolher um período livre. Ajusta sozinho se o início passar do fim. */
+export function DatasPicker({ value, onChange, max, min }: { value: { start: string; end: string }; onChange: (r: { start: string; end: string }) => void; max: string; min?: string }) {
+  const set = (k: "start" | "end", v: string) => {
+    if (!v) return;
+    const r = { ...value, [k]: v > max ? max : v };
+    onChange(r.start > r.end ? (k === "start" ? { start: r.start, end: r.start } : { start: r.end, end: r.end }) : r);
+  };
+  const cls =
+    "num h-10 w-full min-w-0 rounded-sm border border-line bg-bg-1/80 px-3 text-sm text-text-0 [color-scheme:dark] focus:border-volt/50 focus:outline-none";
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <label className="flex flex-col gap-1">
+        <span className="text-[11px] text-text-2">De</span>
+        <input type="date" className={cls} value={value.start} min={min} max={max} onChange={(e) => set("start", e.target.value)} />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="text-[11px] text-text-2">Até</span>
+        <input type="date" className={cls} value={value.end} min={min} max={max} onChange={(e) => set("end", e.target.value)} />
+      </label>
+    </div>
+  );
+}

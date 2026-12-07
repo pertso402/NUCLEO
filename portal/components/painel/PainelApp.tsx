@@ -5,9 +5,10 @@ import { BarChart3, ClipboardCheck, Sun, Users, Wallet } from "lucide-react";
 import { AutoRefresh, LiveDot } from "@/components/AutoRefresh";
 import { CronogramaBody, type Recado } from "@/components/CronogramaView";
 import type { Cronograma } from "@/lib/cronograma";
-import type { Dados, Periodo } from "@/lib/painel";
+import type { Dados, Periodo, Range, Sel } from "@/lib/painel";
+import { addDays } from "@/lib/cronograma";
 import { ClientesTab, FinanceiroTab, HojeTab, VendasTab } from "./Abas";
-import { Segmented } from "./ui";
+import { DatasPicker, Segmented } from "./ui";
 
 export type Aba = "hoje" | "vendas" | "clientes" | "financeiro" | "arte";
 
@@ -43,7 +44,10 @@ export function PainelApp({
   initialAba: Aba;
 }) {
   const [aba, setAba] = useState<Aba>(initialAba);
-  const [periodo, setPeriodo] = useState<Periodo>("30d");
+  const [modo, setModo] = useState<Periodo | "datas">("30d");
+  const [datas, setDatas] = useState<Range>(() => ({ start: addDays(today, -29), end: today }));
+  const periodo: Sel = modo === "datas" ? datas : modo;
+  const minData = addDays(today, -399);
 
   // URL acompanha a aba sem navegação (voltar/compartilhar funcionam; nada é buscado de novo)
   useEffect(() => {
@@ -92,19 +96,37 @@ export function PainelApp({
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="font-display text-xl text-text-0">{tab.title}</h1>
           {(aba === "vendas" || aba === "clientes") && (
-            <div className="sm:w-72">
+            <div className="sm:w-80">
               <Segmented
-                value={periodo}
-                onChange={setPeriodo}
+                value={modo}
+                onChange={setModo}
                 options={[
                   { value: "30d", label: "30 dias" },
                   { value: "semana", label: "Semana" },
                   { value: "mes", label: "Mês" },
+                  { value: "datas", label: "Datas" },
+                ]}
+              />
+            </div>
+          )}
+          {aba === "financeiro" && (
+            <div className="sm:w-72">
+              <Segmented
+                value={modo === "datas" ? "datas" : "mes"}
+                onChange={(v) => setModo(v === "datas" ? "datas" : "mes")}
+                options={[
+                  { value: "mes", label: "Por mês" },
+                  { value: "datas", label: "Escolher datas" },
                 ]}
               />
             </div>
           )}
         </div>
+        {modo === "datas" && (aba === "vendas" || aba === "clientes" || aba === "financeiro") && (
+          <div className="mb-4">
+            <DatasPicker value={datas} onChange={setDatas} max={today} min={minData} />
+          </div>
+        )}
 
         <div key={aba} className="fade-in">
           {semDados ? (
@@ -116,7 +138,7 @@ export function PainelApp({
           ) : aba === "clientes" ? (
             <ClientesTab d={dados!} today={today} periodo={periodo} />
           ) : aba === "financeiro" ? (
-            <FinanceiroTab d={dados!} today={today} />
+            <FinanceiroTab d={dados!} today={today} datas={modo === "datas" ? datas : null} />
           ) : (
             <CronogramaBody c={cronograma} recados={recados} />
           )}

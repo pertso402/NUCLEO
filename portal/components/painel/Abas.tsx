@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { addDays } from "@/lib/cronograma";
-import { APP_LABEL, appsNoPeriodo, cardapio, clientes, hoje, mesesResultado, resultado, semanas, vendas, type Dados, type Periodo } from "@/lib/painel";
+import { APP_LABEL, appsNoPeriodo, cardapio, clientes, hoje, mesesResultado, resultado, semanas, vendas, type Dados, type Range, type Sel, rangeAnterior } from "@/lib/painel";
 import { CANAL_LABEL } from "@/lib/resultados";
 import { Barras, Calor, corDe, HojeChart, MesesChart, Rosca } from "./charts";
 import { Bar, brl, Card, Delta, dm, Empty, Kpi, mesCurto, pct } from "./ui";
@@ -68,7 +68,7 @@ export function HojeTab({ d, today, horaAgora }: { d: Dados; today: string; hora
 
 // ------------------------------------------------------------------ Vendas (inclui cardápio)
 
-export function VendasTab({ d, today, periodo }: { d: Dados; today: string; periodo: Periodo }) {
+export function VendasTab({ d, today, periodo }: { d: Dados; today: string; periodo: Sel }) {
   const v = useMemo(() => vendas(d.pedidos, periodo, today), [d.pedidos, periodo, today]);
   const sem = useMemo(() => semanas(d.pedidos, today, 12), [d.pedidos, today]);
   const card = useMemo(() => cardapio(d.itens, v.range), [d.itens, v.range]);
@@ -215,7 +215,7 @@ export function VendasTab({ d, today, periodo }: { d: Dados; today: string; peri
 
 // ------------------------------------------------------------------ Clientes
 
-export function ClientesTab({ d, today, periodo }: { d: Dados; today: string; periodo: Periodo }) {
+export function ClientesTab({ d, today, periodo }: { d: Dados; today: string; periodo: Sel }) {
   const v = useMemo(() => vendas(d.pedidos, periodo, today), [d.pedidos, periodo, today]);
   const c = useMemo(() => clientes(d.pedidos, d.clientes, v.range, today), [d.pedidos, d.clientes, v.range, today]);
   const maxMes = Math.max(1, ...c.meses.map((m) => m.clientes));
@@ -272,7 +272,7 @@ const shiftMes = (iso: string, n: number) => {
 };
 const MES_LONGO = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
-export function FinanceiroTab({ d, today }: { d: Dados; today: string }) {
+export function FinanceiroTab({ d, today, datas }: { d: Dados; today: string; datas: Range | null }) {
   // Nos 3 primeiros dias o mês ainda está vazio: abre no mês passado.
   const atual = `${today.slice(0, 7)}-01`;
   const [mes, setMes] = useState(Number(today.slice(8, 10)) <= 3 ? shiftMes(atual, -1) : atual);
@@ -280,8 +280,8 @@ export function FinanceiroTab({ d, today }: { d: Dados; today: string }) {
     const fim = addDays(shiftMes(m, 1), -1);
     return { start: m, end: fim < today ? fim : today };
   };
-  const r = useMemo(() => resultado(d, rangeDe(mes)), [d, mes, today]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ant = useMemo(() => resultado(d, rangeDe(shiftMes(mes, -1))), [d, mes, today]); // eslint-disable-line react-hooks/exhaustive-deps
+  const r = useMemo(() => resultado(d, datas ?? rangeDe(mes)), [d, mes, today, datas]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ant = useMemo(() => resultado(d, datas ? rangeAnterior(datas) : rangeDe(shiftMes(mes, -1))), [d, mes, today, datas]); // eslint-disable-line react-hooks/exhaustive-deps
   const meses = useMemo(() => mesesResultado(d, today, 6), [d, today]);
   const emAndamento = mes === atual;
   const prem = r.premissa;
@@ -316,6 +316,12 @@ export function FinanceiroTab({ d, today }: { d: Dados; today: string }) {
   ];
   return (
     <div className="flex flex-col gap-3">
+      {datas ? (
+        <p className="text-center text-sm text-text-0">
+          {dm(datas.start)} a {dm(datas.end)}
+          <span className="text-text-2"> · {Math.round((Date.parse(datas.end) - Date.parse(datas.start)) / 86_400_000) + 1} dias</span>
+        </p>
+      ) : (
       <div className="flex items-center justify-between">
         <button type="button" aria-label="Mês anterior" onClick={() => setMes(shiftMes(mes, -1))} className="flex size-9 items-center justify-center rounded-full text-text-1 hover:text-text-0 active:scale-90">
           <ChevronLeft size={18} />
@@ -334,6 +340,7 @@ export function FinanceiroTab({ d, today }: { d: Dados; today: string }) {
           <ChevronRight size={18} />
         </button>
       </div>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <Kpi
           hero
@@ -341,7 +348,7 @@ export function FinanceiroTab({ d, today }: { d: Dados; today: string }) {
           label="Sobra depois dos custos"
           value={brl(r.resultado)}
           sub={`margem ${pct(r.margem)} · antes de despesas fixas não lançadas`}
-          delta={<Delta cur={r.resultado} prev={ant.resultado} suffix="vs mês anterior" />}
+          delta={<Delta cur={r.resultado} prev={ant.resultado} suffix={datas ? "vs período anterior" : "vs mês anterior"} />}
         />
         <Kpi accent="volt" label="Faturamento" value={brl(r.faturamento)} sub={r.temApps ? "diretas + apps" : "só vendas diretas"} />
         <Kpi accent="flare" label="Custos" value={brl(r.faturamento - r.resultado)} sub={`${pct((r.faturamento - r.resultado) / Math.max(1, r.faturamento))} do faturamento`} />

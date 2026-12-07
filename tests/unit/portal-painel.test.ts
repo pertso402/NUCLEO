@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appsNoPeriodo, cardapio, clientes, heatmap, hoje, ifood, resultado, semanas, type Dados, type P } from "../../portal/lib/painel";
+import { appsNoPeriodo, rangeAnterior, vendas, cardapio, clientes, heatmap, hoje, ifood, resultado, semanas, type Dados, type P } from "../../portal/lib/painel";
 
 const p = (dia: string, total: number, x: Partial<P> = {}): P => ({
   dia,
@@ -122,5 +122,12 @@ describe("painel do negócio", () => {
     expect(r.entregaRepassada).toBe(2000);
     expect(r.resultado).toBe(r.faturamento - 600000 - cmv - r.isopor - r.sacolaLacre - 2000 - 5000 - 10000);
     expect(r.temApps).toBe(true);
+  });
+
+  it("período por datas livres compara com o mesmo número de dias antes", () => {
+    expect(rangeAnterior({ start: "2026-11-15", end: "2026-11-21" })).toEqual({ start: "2026-11-08", end: "2026-11-14" });
+    const v = vendas([p("2026-11-16", 1000), p("2026-11-10", 400), p("2026-11-30", 9)], { start: "2026-11-15", end: "2026-11-21" }, TODAY);
+    expect(v.cur.faturamento).toBe(1000);
+    expect(v.prev.faturamento).toBe(400);
   });
 });

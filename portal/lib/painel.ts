@@ -176,8 +176,22 @@ export function semanas(pedidos: readonly P[], today: string, n = 12) {
   return starts.map((s) => ({ semana: s, ...map.get(s)! }));
 }
 
-export function vendas(pedidos: readonly P[], periodo: Periodo, today: string) {
-  const { cur, prev } = ranges(periodo, today);
+/** Período escolhido: um dos atalhos ou datas livres (início e fim). */
+export type Sel = Periodo | Range;
+
+/** Mesmo número de dias, logo antes do período. */
+export function rangeAnterior(r: Range): Range {
+  const dias = Math.round((Date.parse(r.end) - Date.parse(r.start)) / 86_400_000);
+  return { start: addDays(r.start, -(dias + 1)), end: addDays(r.start, -1) };
+}
+
+export function rangesDe(sel: Sel, today: string): { cur: Range; prev: Range } {
+  if (typeof sel === "string") return ranges(sel, today);
+  return { cur: sel, prev: rangeAnterior(sel) };
+}
+
+export function vendas(pedidos: readonly P[], periodo: Sel, today: string) {
+  const { cur, prev } = rangesDe(periodo, today);
   return { range: cur, prevRange: prev, cur: resumir(pedidos, cur), prev: resumir(pedidos, prev), heat: heatmap(pedidos, cur) };
 }
 

@@ -36,13 +36,12 @@ export async function loadPainel(source: string, today: string): Promise<Dados |
   if (hit && Date.now() - hit.at < 60_000) return hit.data;
 
   const d400 = new Date(Date.parse(`${today}T12:00:00Z`) - 400 * 86_400_000).toISOString().slice(0, 10);
-  const d120 = new Date(Date.parse(`${today}T12:00:00Z`) - 120 * 86_400_000).toISOString().slice(0, 10);
   const pedidos = await sql`select dia::text as dia, hora, dia_semana, canal, tipo_entrega, forma_pagamento, status,
                total_cents::int as total_cents, cliente_pedido_n::int as cliente_pedido_n, cliente_ref,
                cliente_indicado, cliente_veio_de_anuncio, taxa_entrega_cents::int as taxa_entrega_cents
         from relatorio.pedidos where dia >= ${d400}`;
   const itens = await sql`select dia::text as dia, produto, categoria, sum(quantidade)::int as quantidade, sum(total_cents)::int as total_cents
-        from relatorio.itens where dia >= ${d120} group by dia, produto, categoria`;
+        from relatorio.itens where dia >= ${d400} group by dia, produto, categoria`;
   const clientes = await sql`select cliente_ref, cadastro_dia::text as cadastro_dia, veio_de_anuncio, indicado from relatorio.clientes`;
   const ifood = await sql`select periodo_inicio::text as periodo_inicio, periodo_fim::text as periodo_fim, pedidos, valor_cents::int as valor_cents,
                taxa_entrega_cents::int as taxa_entrega_cents, novos_clientes from relatorio.ifood`;
