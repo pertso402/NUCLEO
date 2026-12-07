@@ -4,7 +4,7 @@
 > registre decisões e escreva uma linha no Log. Uma fase só termina quando todos os critérios de aceite passam.
 
 **Fase atual:** 3 (aceite das Fases 1 e 2 pendente — ver Bloqueios; o Peter pediu para seguir e deixar o crédito da OpenAI para depois)
-**Próxima tarefa:** fechamentos de iFood/Keeta a partir de 15/11 (Peter manda os dados; eu gravo pelo conector), custos de bebidas/doces e despesas fixas; C.4.0 (fechar leitura pública de `clientes`/`pedidos`/`cupons` no ERP — agora dá para fazer pelo conector, olhando o cardápio antes).
+**Próxima tarefa:** fechamento da Keeta a partir de 15/11 (Peter manda; eu gravo pelo conector), custos de bebidas/doces e despesas fixas; C.4.0 (vazamento no ERP).
 
 ---
 
@@ -283,3 +283,4 @@ Arquitetura: `docs/PORTAL-CLIENTES.md`.
 | 2026-12-01 | painel ligado | Peter rodou o `003_painel.sql`; senha nova do `relatorio_reader` na Vercel (arquivos temporários apagados). Conferido com dados reais: todas as abas calculam. Consultas em paralelo no pooler do ERP ficavam presas → `lib/erp.ts` usa 1 conexão e consultas em sequência. ERP sem contas a pagar lançadas (Caixa mostra aviso) e último relatório do iFood é de agosto. |
 | 2026-12-06 | resultado + apps | SQL `004_custos_e_apps.sql` (premissas, fechamentos, custos extras, marmitas por dia) validado em PGlite e idempotente. App: aba Resultado com o passo a passo da sobra e 6 meses; Vendas com diretas numa linha + iFood/Keeta. Carga do ERP tolera o 004 ainda não aplicado. 314 testes. Publicado. |
 | 2026-12-07 | resultado ligado | 004 e fechamentos 14/10–14/11 gravados no ERP. Conferido pelo servidor do portal (rota temporária protegida por token, já removida, e variável apagada): faturamento, taxas, marmitas e sacola+lacre batem exatamente com a planilha; diferença da sobra é só o novo CMV (35%) e o isopor (R$ 0,60). O conector do Supabase passou a enxergar o projeto ERP-CHAPELAO: próximas mudanças no ERP podem ser feitas direto. |
+| 2026-12-07 | iFood 15/11–07/12 | Fechamento do iFood gravado no ERP pelo conector (pedidos concluídos, itens, líquido, marmitas por tamanho; taxas = itens − líquido, como no fechamento anterior). Lançamentos sem pedido (pacotes de anúncios e mensalidade) entraram como custo extra. Conferido que o papel do app lê as views. Keeta desse período ainda pendente. |
