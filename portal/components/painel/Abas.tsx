@@ -295,10 +295,21 @@ export function FinanceiroTab({ d, today }: { d: Dados; today: string }) {
     {
       nome: "CMV das marmitas",
       cents: r.cmv,
-      sub: r.premissa ? `${Math.round(r.premissa.cmv_pct * 100)}% do preço de balcão · ${Math.round(r.marmitas.total)} marmitas` : "premissas não cadastradas",
+      sub: r.premissa
+        ? `${Math.round(r.premissa.cmv_pct * 100)}% do preço de balcão${r.premissa.isopor_cents ? "" : ", com isopor"} · ${Math.round(r.marmitas.total)} marmitas`
+        : "premissas não cadastradas",
       tom: "out",
     },
-    { nome: "Embalagens", cents: r.isopor + r.sacolaLacre, sub: r.premissa ? `isopor ${brl(r.premissa.isopor_cents, true)}/marmita${r.appsPedidos ? " + sacola e lacre nos apps" : ""}` : undefined, tom: "out" },
+    ...(r.isopor + r.sacolaLacre
+      ? [
+          {
+            nome: "Embalagens",
+            cents: r.isopor + r.sacolaLacre,
+            sub: r.premissa?.isopor_cents ? `isopor ${brl(r.premissa.isopor_cents, true)}/marmita${r.appsPedidos ? " + sacola e lacre nos apps" : ""}` : "sacola e lacre dos pedidos de app (isopor já no CMV)",
+            tom: "out" as const,
+          },
+        ]
+      : []),
     ...(r.entregaRepassada ? [{ nome: "Entrega repassada ao entregador", cents: r.entregaRepassada, tom: "out" as const }] : []),
     ...(r.contasPagas ? [{ nome: "Contas pagas", cents: r.contasPagas, tom: "out" as const }] : []),
     ...(r.extras ? [{ nome: "Outros custos", cents: r.extras, tom: "out" as const }] : []),
@@ -363,7 +374,7 @@ export function FinanceiroTab({ d, today }: { d: Dados; today: string }) {
           <div className="flex flex-col gap-4">
             <div>
               <p className="mb-2 text-sm text-text-0">
-                Marmitas · CMV de <span className="num text-ember">{Math.round(prem.cmv_pct * 100)}%</span> do preço de balcão
+                Marmitas · CMV de <span className="num text-ember">{Math.round(prem.cmv_pct * 100)}%</span> do preço de balcão{prem.isopor_cents ? "" : " (comida + isopor)"}
               </p>
               <div className="grid grid-cols-3 gap-2 text-center">
                 {(
@@ -384,7 +395,7 @@ export function FinanceiroTab({ d, today }: { d: Dados; today: string }) {
             <ul className="flex flex-col divide-y divide-line text-sm">
               <li className="flex justify-between py-2">
                 <span className="text-text-1">Isopor (por marmita, todos os canais)</span>
-                <span className="num text-text-0">{brl(prem.isopor_cents, true)}</span>
+                <span className="num text-text-0">{prem.isopor_cents ? brl(prem.isopor_cents, true) : "já no CMV"}</span>
               </li>
               <li className="flex justify-between py-2">
                 <span className="text-text-1">Sacola (por pedido de app)</span>
