@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appsNoPeriodo, rangeAnterior, vendas, cardapio, clientes, heatmap, hoje, ifood, resultado, semanas, type Dados, type P } from "../../portal/lib/painel";
+import { marmitas, appsNoPeriodo, rangeAnterior, vendas, cardapio, clientes, heatmap, hoje, ifood, resultado, semanas, type Dados, type P } from "../../portal/lib/painel";
 
 const p = (dia: string, total: number, x: Partial<P> = {}): P => ({
   dia,
@@ -129,5 +129,25 @@ describe("painel do negócio", () => {
     const v = vendas([p("2026-11-16", 1000), p("2026-11-10", 400), p("2026-11-30", 9)], { start: "2026-11-15", end: "2026-11-21" }, TODAY);
     expect(v.cur.faturamento).toBe(1000);
     expect(v.prev.faturamento).toBe(400);
+  });
+
+  it("apps pelo dia a dia do relatório: dia sem venda fica zero; marmitas por canal", () => {
+    const appsDia = [
+      { canal: "ifood", dia: "2026-10-20", pedidos: 300, itens_cents: 0 },
+      { canal: "ifood", dia: "2026-11-10", pedidos: 100, itens_cents: 0 },
+    ];
+    expect(appsNoPeriodo([IFOOD], { start: "2026-11-14", end: "2026-11-14" }, appsDia)).toEqual([]);
+    const a = appsNoPeriodo([IFOOD], { start: "2026-11-01", end: "2026-11-30" }, appsDia);
+    expect(a[0]!.fator).toBe(0.25);
+    expect(a[0]!.estimado).toBe(false);
+    const d: Dados = {
+      fechamentos: [IFOOD],
+      appsDia,
+      marmitasDia: [{ dia: "2026-11-10", canal: "balcao", p: 3, m: 1, g: 0 }],
+      pedidos: [], itens: [], clientes: [], ifood: [], despesas: [], recebimentos: [],
+    };
+    const m = marmitas(d, { start: "2026-11-01", end: "2026-11-30" });
+    expect(m.canais.map((c) => [c.canal, c.total])).toEqual([["iFood", Math.round(250 / 4) + Math.round(120 / 4) + Math.round(100 / 4)], ["Balcão", 4]]);
+    expect(m.diretas).toBe(4);
   });
 });

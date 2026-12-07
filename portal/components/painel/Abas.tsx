@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { addDays } from "@/lib/cronograma";
-import { APP_LABEL, appsNoPeriodo, cardapio, clientes, hoje, mesesResultado, resultado, semanas, vendas, type Dados, type Range, type Sel, rangeAnterior } from "@/lib/painel";
+import { APP_LABEL, appsNoPeriodo, cardapio, marmitas, clientes, hoje, mesesResultado, resultado, semanas, vendas, type Dados, type Range, type Sel, rangeAnterior } from "@/lib/painel";
 import { CANAL_LABEL } from "@/lib/resultados";
 import { Barras, Calor, corDe, HojeChart, MesesChart, Rosca } from "./charts";
 import { Bar, brl, Card, Delta, dm, Empty, Kpi, mesCurto, pct } from "./ui";
@@ -45,6 +45,7 @@ export function HojeTab({ d, today, horaAgora }: { d: Dados; today: string; hora
           </span>
         </p>
       </Card>
+      <MarmitasCard d={d} r={{ start: today, end: today }} titulo="Marmitas hoje" />
       <div className="grid grid-cols-2 gap-3">
         <Kpi label="Esta semana" value={brl(sem.cur.faturamento)} sub={`${sem.cur.pedidos} pedidos`} delta={<Delta cur={sem.cur.faturamento} prev={sem.prev.faturamento} suffix="vs mesmo ponto da passada" />} />
         <Card label="Canais hoje">
@@ -66,20 +67,78 @@ export function HojeTab({ d, today, horaAgora }: { d: Dados; today: string; hora
   );
 }
 
+// ------------------------------------------------------------------ Marmitas por canal
+
+function MarmitasCard({ d, r, titulo }: { d: Dados; r: Range; titulo: string }) {
+  const mm = useMemo(() => marmitas(d, r), [d, r]);
+  const max = Math.max(1, ...mm.canais.map((c) => c.total));
+  const ultimoApp = (d.appsDia ?? []).reduce((x, a) => (a.dia > x ? a.dia : x), "");
+  const semApps = r.end > ultimoApp;
+  return (
+    <Card label={titulo} accent="ember">
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <p className="num font-display text-3xl text-text-0">{mm.total}</p>
+          <p className="text-xs text-text-2">
+            {mm.diretas} diretas · {mm.apps} nos apps
+          </p>
+        </div>
+        <div className="grid grid-cols-3 gap-1.5 text-center">
+          {(
+            [
+              ["P", mm.p],
+              ["M", mm.m],
+              ["G", mm.g],
+            ] as const
+          ).map(([t, n]) => (
+            <div key={t} className="min-w-12 rounded-sm border border-line bg-white/[0.03] px-2 py-1.5">
+              <p className="text-[11px] text-text-2">{t}</p>
+              <p className="num text-sm text-text-0">{n}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+      {mm.canais.length === 0 ? (
+        <p className="mt-3 text-sm text-text-2">Nenhuma marmita no período.</p>
+      ) : (
+        <ul className="mt-4 flex flex-col gap-2.5">
+          {mm.canais.map((c) => (
+            <li key={c.canal}>
+              <div className="flex items-baseline justify-between gap-2 text-sm">
+                <span className="text-text-0">
+                  {c.canal}
+                  {c.estimado && <span className="text-xs text-text-2"> · estimado</span>}
+                </span>
+                <span className="num text-text-0">
+                  {c.total} <span className="text-xs text-text-2">P {c.p} · M {c.m} · G {c.g}</span>
+                </span>
+              </div>
+              <div className="mt-1">
+                <Bar value={c.total} max={max} accent={c.app ? "plasma" : "volt"} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {semApps && <p className="mt-3 text-xs text-text-2">iFood e Keeta entram até {ultimoApp ? dm(ultimoApp) : "o último relatório"}; os dias seguintes aparecem quando o próximo relatório for lançado.</p>}
+    </Card>
+  );
+}
+
 // ------------------------------------------------------------------ Vendas (inclui cardápio)
 
 export function VendasTab({ d, today, periodo }: { d: Dados; today: string; periodo: Sel }) {
   const v = useMemo(() => vendas(d.pedidos, periodo, today), [d.pedidos, periodo, today]);
   const sem = useMemo(() => semanas(d.pedidos, today, 12), [d.pedidos, today]);
   const card = useMemo(() => cardapio(d.itens, v.range), [d.itens, v.range]);
-  const apps = useMemo(() => appsNoPeriodo(d.fechamentos ?? [], v.range), [d.fechamentos, v.range]);
+  const apps = useMemo(() => appsNoPeriodo(d.fechamentos ?? [], v.range, d.appsDia), [d.fechamentos, d.appsDia, v.range]);
   // Vendas diretas numa linha só (anúncio · recompra · WhatsApp · balcão); apps em linhas próprias.
   const linhas = [
     ...(v.cur.faturamento > 0 ? [{ nome: "Vendas diretas", cents: v.cur.faturamento, sub: `${v.cur.pedidos} pedidos · anúncio, recompra, WhatsApp e balcão` }] : []),
     ...apps.map((a) => ({
       nome: APP_LABEL[a.canal] ?? a.canal,
       cents: a.itens,
-      sub: `${a.pedidos} pedidos${a.fator < 0.999 ? " · proporcional ao fechamento" : ""}`,
+      sub: `${a.pedidos} pedidos${a.estimado ? " · estimado pelos dias do fechamento" : ""}`,
     })),
   ];
   const totalCanais = linhas.reduce((x, l) => x + l.cents, 0);
@@ -138,6 +197,8 @@ export function VendasTab({ d, today, periodo }: { d: Dados; today: string; peri
           </div>
         )}
       </Card>
+
+      <MarmitasCard d={d} r={v.range} titulo="Marmitas vendidas no período" />
 
       <Card label="Quando mais vende">
         <Calor grid={v.heat} />

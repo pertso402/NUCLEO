@@ -80,9 +80,18 @@ export interface Fechamento {
 }
 export interface MarmitasDia {
   dia: string;
+  /** canal do pedido direto (whatsapp, balcao…); ausente em dados antigos */
+  canal?: string;
   p: number | null;
   m: number | null;
   g: number | null;
+}
+/** Pedidos de um app num dia (dos relatórios da plataforma): só serve para distribuir o fechamento pelos dias. */
+export interface AppDia {
+  canal: string;
+  dia: string;
+  pedidos: number;
+  itens_cents: number;
 }
 export interface CustoExtra {
   competencia: string;
@@ -94,6 +103,7 @@ export interface Dados {
   premissas?: Premissa[];
   fechamentos?: Fechamento[];
   marmitasDia?: MarmitasDia[];
+  appsDia?: AppDia[];
   custosExtras?: CustoExtra[];
   pedidos: P[];
   itens: Item[];
@@ -293,14 +303,25 @@ export function ifood(rows: readonly Ifood[], r: Range) {
 const dias = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000) + 1;
 
 /** Parte de cada fechamento que cai no período, proporcional aos dias (fechamentos são mensais/por período). */
-export function appsNoPeriodo(fechamentos: readonly Fechamento[], r: Range) {
-  const out = new Map<string, { canal: string; fator: number; pedidos: number; itens: number; taxas: number; liquido: number; p: number; m: number; g: number; cobertura: number }>();
+/**
+ * Quanto de cada fechamento de app cai no período. Com o dia a dia do relatório da plataforma, a parte é
+ * a fração dos pedidos do fechamento feitos nesses dias (dia sem venda = zero). Sem ele, proporcional aos dias
+ * (marcado como estimado).
+ */
+export function appsNoPeriodo(fechamentos: readonly Fechamento[], r: Range, appsDia: readonly AppDia[] = []) {
+  const out = new Map<string, { canal: string; fator: number; pedidos: number; itens: number; taxas: number; liquido: number; p: number; m: number; g: number; cobertura: number; estimado: boolean }>();
   for (const f of fechamentos) {
     const ini = f.periodo_inicio > r.start ? f.periodo_inicio : r.start;
     const fim = f.periodo_fim < r.end ? f.periodo_fim : r.end;
     if (ini > fim) continue;
-    const fator = dias(ini, fim) / dias(f.periodo_inicio, f.periodo_fim);
-    const x = out.get(f.canal) ?? { canal: f.canal, fator: 0, pedidos: 0, itens: 0, taxas: 0, liquido: 0, p: 0, m: 0, g: 0, cobertura: 0 };
+    const doFech = appsDia.filter((a) => a.canal === f.canal && a.dia >= f.periodo_inicio && a.dia <= f.periodo_fim);
+    const totalDia = sum(doFech.map((a) => Number(a.pedidos)));
+    const estimado = totalDia === 0;
+    const fator = estimado
+      ? dias(ini, fim) / dias(f.periodo_inicio, f.periodo_fim)
+      : sum(doFech.filter((a) => a.dia >= ini && a.dia <= fim).map((a) => Number(a.pedidos))) / totalDia;
+    if (fator === 0) continue;
+    const x = out.get(f.canal) ?? { canal: f.canal, fator: 0, pedidos: 0, itens: 0, taxas: 0, liquido: 0, p: 0, m: 0, g: 0, cobertura: 0, estimado: false };
     x.fator += fator;
     x.pedidos += Number(f.pedidos) * fator;
     x.itens += Number(f.itens_cents) * fator;
@@ -310,9 +331,43 @@ export function appsNoPeriodo(fechamentos: readonly Fechamento[], r: Range) {
     x.m += Number(f.marmitas_m) * fator;
     x.g += Number(f.marmitas_g) * fator;
     x.cobertura += dias(ini, fim);
+    x.estimado ||= estimado;
     out.set(f.canal, x);
   }
   return [...out.values()].map((x) => ({ ...x, pedidos: Math.round(x.pedidos), itens: Math.round(x.itens), taxas: Math.round(x.taxas), liquido: Math.round(x.liquido) }));
+}
+
+const DIRETO_LABEL: Record<string, string> = {
+  whatsapp_organico: "WhatsApp",
+  whatsapp: "WhatsApp",
+  whatsapp_anuncio: "Anúncio",
+  recompra: "Recompra",
+  balcao: "Balcão",
+  instagram: "Instagram",
+  painel: "Balcão",
+};
+
+/** Marmitas vendidas no período: por canal (diretas do ERP + apps pelo fechamento) e por tamanho. */
+export function marmitas(d: Dados, r: Range) {
+  const canais = new Map<string, { canal: string; p: number; m: number; g: number; app: boolean; estimado: boolean }>();
+  const add = (canal: string, p: number, m: number, g: number, app = false, estimado = false) => {
+    const x = canais.get(canal) ?? { canal, p: 0, m: 0, g: 0, app, estimado };
+    x.p += p;
+    x.m += m;
+    x.g += g;
+    canais.set(canal, x);
+  };
+  for (const x of d.marmitasDia ?? []) {
+    if (x.dia < r.start || x.dia > r.end) continue;
+    add(DIRETO_LABEL[x.canal ?? ""] ?? (x.canal ? x.canal : "Vendas diretas"), x.p ?? 0, x.m ?? 0, x.g ?? 0);
+  }
+  for (const a of appsNoPeriodo(d.fechamentos ?? [], r, d.appsDia)) add(APP_LABEL[a.canal] ?? a.canal, Math.round(a.p), Math.round(a.m), Math.round(a.g), true, a.estimado);
+  const lista = [...canais.values()].map((c) => ({ ...c, total: c.p + c.m + c.g })).filter((c) => c.total > 0).sort((a, b) => b.total - a.total);
+  const p = sum(lista.map((c) => c.p));
+  const m = sum(lista.map((c) => c.m));
+  const g = sum(lista.map((c) => c.g));
+  const diretas = sum(lista.filter((c) => !c.app).map((c) => c.total));
+  return { canais: lista, p, m, g, total: p + m + g, diretas, apps: p + m + g - diretas };
 }
 
 export function premissaEm(premissas: readonly Premissa[], dia: string): Premissa | null {
@@ -334,7 +389,7 @@ export function resultado(d: Dados, r: Range) {
   const entregaRepassada = sum(diretos.map((p) => Number(p.taxa_entrega_cents ?? 0)));
   const md = (d.marmitasDia ?? []).filter((x) => x.dia >= r.start && x.dia <= r.end);
   const dir = { p: sum(md.map((x) => x.p ?? 0)), m: sum(md.map((x) => x.m ?? 0)), g: sum(md.map((x) => x.g ?? 0)) };
-  const apps = appsNoPeriodo(d.fechamentos ?? [], r);
+  const apps = appsNoPeriodo(d.fechamentos ?? [], r, d.appsDia);
   const appsItens = sum(apps.map((a) => a.itens));
   const appsTaxas = sum(apps.map((a) => a.taxas));
   const appsPedidos = sum(apps.map((a) => a.pedidos));
