@@ -284,6 +284,9 @@ export function FinanceiroTab({ d, today }: { d: Dados; today: string }) {
   const ant = useMemo(() => resultado(d, rangeDe(shiftMes(mes, -1))), [d, mes, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const meses = useMemo(() => mesesResultado(d, today, 6), [d, today]);
   const emAndamento = mes === atual;
+  const prem = r.premissa;
+  const extrasMes = (d.custosExtras ?? []).filter((x) => x.competencia >= r.range.start && x.competencia <= r.range.end);
+  const cmvUn = (preco: number) => (prem ? Math.round(preco * prem.cmv_pct) : 0);
   const linhas: { nome: string; cents: number; sub?: string; tom?: "in" | "out" }[] = [
     { nome: "Vendas diretas", cents: r.vendasDiretas, sub: `${r.pedidosDiretos} pedidos · anúncio, recompra, WhatsApp e balcão`, tom: "in" },
     ...r.apps.map((a) => ({ nome: APP_LABEL[a.canal] ?? a.canal, cents: a.itens, sub: `${a.pedidos} pedidos${a.fator < 0.999 ? " · proporcional ao fechamento" : ""}`, tom: "in" as const })),
@@ -353,6 +356,64 @@ export function FinanceiroTab({ d, today }: { d: Dados; today: string }) {
         {!r.temApps && <p className="mt-3 text-xs text-text-2">iFood e Keeta ainda não fechados neste mês: entram quando o fechamento for lançado.</p>}
         <p className="mt-2 text-xs text-text-2">Ainda fora da conta: custo de bebidas e doces, impostos e despesas fixas (aluguel, salários, energia).</p>
       </Card>
+      <Card label="Custos usados na conta" accent="ember">
+        {!prem ? (
+          <Empty>As premissas de custo ainda não foram cadastradas.</Empty>
+        ) : (
+          <div className="flex flex-col gap-4">
+            <div>
+              <p className="mb-2 text-sm text-text-0">
+                Marmitas · CMV de <span className="num text-ember">{Math.round(prem.cmv_pct * 100)}%</span> do preço de balcão
+              </p>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                {(
+                  [
+                    ["P", prem.preco_p_cents],
+                    ["M", prem.preco_m_cents],
+                    ["G", prem.preco_g_cents],
+                  ] as const
+                ).map(([t, preco]) => (
+                  <div key={t} className="rounded-sm border border-line bg-white/[0.03] px-2 py-2.5">
+                    <p className="text-xs text-text-2">Marmita {t}</p>
+                    <p className="num text-base text-text-0">{brl(cmvUn(preco), true)}</p>
+                    <p className="text-[11px] text-text-2">balcão {brl(preco)}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <ul className="flex flex-col divide-y divide-line text-sm">
+              <li className="flex justify-between py-2">
+                <span className="text-text-1">Isopor (por marmita, todos os canais)</span>
+                <span className="num text-text-0">{brl(prem.isopor_cents, true)}</span>
+              </li>
+              <li className="flex justify-between py-2">
+                <span className="text-text-1">Sacola (por pedido de app)</span>
+                <span className="num text-text-0">{brl(prem.sacola_cents, true)}</span>
+              </li>
+              <li className="flex justify-between py-2">
+                <span className="text-text-1">Lacre (por pedido de app)</span>
+                <span className="num text-text-0">{brl(prem.lacre_cents, true)}</span>
+              </li>
+              <li className="flex justify-between py-2">
+                <span className="text-text-1">Entrega própria</span>
+                <span className="text-text-2">repassada 100% ao entregador</span>
+              </li>
+              <li className="flex justify-between py-2">
+                <span className="text-text-1">Taxas do iFood e da Keeta</span>
+                <span className="text-text-2">pelo fechamento de cada app</span>
+              </li>
+              {extrasMes.map((x, i) => (
+                <li key={i} className="flex justify-between gap-3 py-2">
+                  <span className="text-text-1">{x.categoria}</span>
+                  <span className="num shrink-0 text-text-0">{brl(Number(x.valor_cents), true)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-text-2">Valendo desde {dm(prem.vigente_desde)}. Bebidas, doces, impostos e despesas fixas ainda não têm custo cadastrado.</p>
+          </div>
+        )}
+      </Card>
+
       <Card label="Últimos 6 meses">
         <MesesChart data={meses} label={(k) => mesCurto(k)} />
         <p className="mt-2 flex gap-4 text-xs text-text-2">
