@@ -15,6 +15,8 @@ export interface P extends PedidoRow {
   cliente_ref: string;
   cliente_indicado: boolean;
   cliente_veio_de_anuncio: boolean;
+  /** Entrega cobrada do cliente nas vendas diretas (repassada ao entregador). */
+  taxa_entrega_cents?: number;
 }
 export interface Item {
   dia: string;
@@ -51,7 +53,48 @@ export interface Recebimento {
   valor_cents: number;
 }
 
+/** Premissas de custo vigentes a partir de uma data (ERP `painel.premissas`). */
+export interface Premissa {
+  vigente_desde: string;
+  cmv_pct: number;
+  preco_p_cents: number;
+  preco_m_cents: number;
+  preco_g_cents: number;
+  isopor_cents: number;
+  sacola_cents: number;
+  lacre_cents: number;
+}
+/** Fechamento de um app (iFood/Keeta) por período (ERP `painel.fechamentos`). */
+export interface Fechamento {
+  canal: "ifood" | "keeta";
+  periodo_inicio: string;
+  periodo_fim: string;
+  pedidos: number;
+  itens_cents: number;
+  taxas_cents: number;
+  liquido_cents: number;
+  marmitas_p: number;
+  marmitas_m: number;
+  marmitas_g: number;
+  bebidas_doces_cents: number;
+}
+export interface MarmitasDia {
+  dia: string;
+  p: number | null;
+  m: number | null;
+  g: number | null;
+}
+export interface CustoExtra {
+  competencia: string;
+  categoria: string;
+  valor_cents: number;
+}
+
 export interface Dados {
+  premissas?: Premissa[];
+  fechamentos?: Fechamento[];
+  marmitasDia?: MarmitasDia[];
+  custosExtras?: CustoExtra[];
   pedidos: P[];
   itens: Item[];
   clientes: Cliente[];
@@ -231,55 +274,102 @@ export function ifood(rows: readonly Ifood[], r: Range) {
   };
 }
 
-// ------------------------------------------------------------------ financeiro (caixa do mês)
+// ------------------------------------------------------------------ apps (iFood/Keeta) e resultado
 
+const dias = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000) + 1;
+
+/** Parte de cada fechamento que cai no período, proporcional aos dias (fechamentos são mensais/por período). */
+export function appsNoPeriodo(fechamentos: readonly Fechamento[], r: Range) {
+  const out = new Map<string, { canal: string; fator: number; pedidos: number; itens: number; taxas: number; liquido: number; p: number; m: number; g: number; cobertura: number }>();
+  for (const f of fechamentos) {
+    const ini = f.periodo_inicio > r.start ? f.periodo_inicio : r.start;
+    const fim = f.periodo_fim < r.end ? f.periodo_fim : r.end;
+    if (ini > fim) continue;
+    const fator = dias(ini, fim) / dias(f.periodo_inicio, f.periodo_fim);
+    const x = out.get(f.canal) ?? { canal: f.canal, fator: 0, pedidos: 0, itens: 0, taxas: 0, liquido: 0, p: 0, m: 0, g: 0, cobertura: 0 };
+    x.fator += fator;
+    x.pedidos += Number(f.pedidos) * fator;
+    x.itens += Number(f.itens_cents) * fator;
+    x.taxas += Number(f.taxas_cents) * fator;
+    x.liquido += Number(f.liquido_cents) * fator;
+    x.p += Number(f.marmitas_p) * fator;
+    x.m += Number(f.marmitas_m) * fator;
+    x.g += Number(f.marmitas_g) * fator;
+    x.cobertura += dias(ini, fim);
+    out.set(f.canal, x);
+  }
+  return [...out.values()].map((x) => ({ ...x, pedidos: Math.round(x.pedidos), itens: Math.round(x.itens), taxas: Math.round(x.taxas), liquido: Math.round(x.liquido) }));
+}
+
+export function premissaEm(premissas: readonly Premissa[], dia: string): Premissa | null {
+  return [...premissas].filter((p) => p.vigente_desde <= dia).sort((a, b) => b.vigente_desde.localeCompare(a.vigente_desde))[0] ?? null;
+}
+
+export const APP_LABEL: Record<string, string> = { ifood: "iFood", keeta: "Keeta" };
 
 /**
- * Resultado de caixa do mês: entradas (pedidos + iFood + empresas recebidas) − despesas pagas.
- * Compras de insumo entram como despesa quando a conta é paga.
+ * Resultado (DRE gerencial) do período:
+ * faturamento (diretas + apps) − taxas dos apps − CMV das marmitas (35% do preço de balcão) − embalagens
+ * (isopor por marmita + sacola/lacre por pedido de app) − entrega repassada − contas pagas − outros custos.
+ * Apps entram proporcionais aos dias do fechamento que caem no período.
  */
-export function financeiro(d: Dados, mes: string, today: string) {
-  const ini = `${mes.slice(0, 7)}-01`;
-  const e = new Date(`${ini}T12:00:00Z`);
-  e.setUTCMonth(e.getUTCMonth() + 1);
-  const fimMes = addDays(e.toISOString().slice(0, 10), -1);
-  const fim = fimMes < today ? fimMes : today;
-  const r = { start: ini, end: fim };
-
-  const vendasLoja = sum(d.pedidos.filter((p) => valid(p) && p.dia >= ini && p.dia <= fim).map((p) => Number(p.total_cents)));
-  const ifoodMes = ifood(d.ifood, r).cents;
-  const empresas = sum(d.recebimentos.filter((x) => x.pago_dia && x.pago_dia >= ini && x.pago_dia <= fim).map((x) => Number(x.valor_cents)));
-  const pagas = d.despesas.filter((x) => x.pago_dia && x.pago_dia >= ini && x.pago_dia <= fim);
-  const despesas = sum(pagas.map((x) => Number(x.valor_cents)));
-  const aPagar = sum(
-    d.despesas.filter((x) => !x.pago_dia && x.competencia && x.competencia >= ini && x.competencia <= fimMes).map((x) => Number(x.valor_cents)),
-  );
-  const centro = new Map<string, number>();
-  for (const x of pagas) centro.set(x.centro, (centro.get(x.centro) ?? 0) + Number(x.valor_cents));
-  const entradas = vendasLoja + ifoodMes + empresas;
+export function resultado(d: Dados, r: Range) {
+  const prem = premissaEm(d.premissas ?? [], r.end);
+  const diretos = d.pedidos.filter((p) => valid(p) && p.dia >= r.start && p.dia <= r.end);
+  const vendasDiretas = sum(diretos.map((p) => Number(p.total_cents)));
+  const entregaRepassada = sum(diretos.map((p) => Number(p.taxa_entrega_cents ?? 0)));
+  const md = (d.marmitasDia ?? []).filter((x) => x.dia >= r.start && x.dia <= r.end);
+  const dir = { p: sum(md.map((x) => x.p ?? 0)), m: sum(md.map((x) => x.m ?? 0)), g: sum(md.map((x) => x.g ?? 0)) };
+  const apps = appsNoPeriodo(d.fechamentos ?? [], r);
+  const appsItens = sum(apps.map((a) => a.itens));
+  const appsTaxas = sum(apps.map((a) => a.taxas));
+  const appsPedidos = sum(apps.map((a) => a.pedidos));
+  const marm = { p: dir.p + sum(apps.map((a) => a.p)), m: dir.m + sum(apps.map((a) => a.m)), g: dir.g + sum(apps.map((a) => a.g)) };
+  const totalMarmitas = marm.p + marm.m + marm.g;
+  const cmv = prem ? Math.round(prem.cmv_pct * (marm.p * prem.preco_p_cents + marm.m * prem.preco_m_cents + marm.g * prem.preco_g_cents)) : 0;
+  const isopor = prem ? Math.round(totalMarmitas * prem.isopor_cents) : 0;
+  const sacolaLacre = prem ? Math.round(appsPedidos * (prem.sacola_cents + prem.lacre_cents)) : 0;
+  const contasPagas = sum(d.despesas.filter((x) => x.pago_dia && x.pago_dia >= r.start && x.pago_dia <= r.end).map((x) => Number(x.valor_cents)));
+  const extras = sum((d.custosExtras ?? []).filter((x) => x.competencia >= r.start && x.competencia <= r.end).map((x) => Number(x.valor_cents)));
+  const empresas = sum(d.recebimentos.filter((x) => x.pago_dia && x.pago_dia >= r.start && x.pago_dia <= r.end).map((x) => Number(x.valor_cents)));
+  const faturamento = vendasDiretas + appsItens + empresas;
+  const custos = appsTaxas + cmv + isopor + sacolaLacre + entregaRepassada + contasPagas + extras;
   return {
     range: r,
-    entradas,
-    vendasLoja,
-    ifood: ifoodMes,
+    premissa: prem,
+    faturamento,
+    vendasDiretas,
+    pedidosDiretos: diretos.length,
     empresas,
-    despesas,
-    aPagar,
-    resultado: entradas - despesas,
-    margem: entradas ? (entradas - despesas) / entradas : 0,
-    porCentro: [...centro.entries()].map(([nome, cents]) => ({ nome, cents })).sort((a, b) => b.cents - a.cents),
-    temDespesas: d.despesas.length > 0,
+    apps,
+    appsItens,
+    appsTaxas,
+    appsPedidos,
+    marmitas: { ...marm, total: totalMarmitas },
+    cmv,
+    isopor,
+    sacolaLacre,
+    entregaRepassada,
+    contasPagas,
+    extras,
+    resultado: faturamento - custos,
+    margem: faturamento ? (faturamento - custos) / faturamento : 0,
+    temApps: apps.length > 0,
   };
 }
 
-/** Últimos `n` meses: entradas × despesas pagas × resultado. */
-export function mesesFinanceiro(d: Dados, today: string, n = 6) {
+/** Resultado mês a mês (últimos `n` meses, o atual até hoje). */
+export function mesesResultado(d: Dados, today: string, n = 6) {
   const m0 = `${today.slice(0, 7)}-01`;
   return Array.from({ length: n }, (_, i) => {
     const dt = new Date(`${m0}T12:00:00Z`);
     dt.setUTCMonth(dt.getUTCMonth() - (n - 1 - i));
-    const f = financeiro(d, dt.toISOString().slice(0, 10), today);
-    return { mes: f.range.start, entradas: f.entradas, despesas: f.despesas, resultado: f.resultado };
+    const ini = dt.toISOString().slice(0, 10);
+    const e = new Date(dt);
+    e.setUTCMonth(e.getUTCMonth() + 1);
+    const fimMes = addDays(e.toISOString().slice(0, 10), -1);
+    const r = resultado(d, { start: ini, end: fimMes < today ? fimMes : today });
+    return { mes: ini, entradas: r.faturamento, despesas: r.faturamento - r.resultado, resultado: r.resultado };
   });
 }
 

@@ -39,7 +39,7 @@ export async function loadPainel(source: string, today: string): Promise<Dados |
   const d120 = new Date(Date.parse(`${today}T12:00:00Z`) - 120 * 86_400_000).toISOString().slice(0, 10);
   const pedidos = await sql`select dia::text as dia, hora, dia_semana, canal, tipo_entrega, forma_pagamento, status,
                total_cents::int as total_cents, cliente_pedido_n::int as cliente_pedido_n, cliente_ref,
-               cliente_indicado, cliente_veio_de_anuncio
+               cliente_indicado, cliente_veio_de_anuncio, taxa_entrega_cents::int as taxa_entrega_cents
         from relatorio.pedidos where dia >= ${d400}`;
   const itens = await sql`select dia::text as dia, produto, categoria, sum(quantidade)::int as quantidade, sum(total_cents)::int as total_cents
         from relatorio.itens where dia >= ${d120} group by dia, produto, categoria`;
@@ -50,7 +50,27 @@ export async function loadPainel(source: string, today: string): Promise<Dados |
         from relatorio.despesas where coalesce(pago_dia, competencia) >= ${d400}`;
   const recebimentos = await sql`select competencia::text as competencia, pago_dia::text as pago_dia, valor_cents::int as valor_cents
         from relatorio.recebimentos where coalesce(pago_dia, competencia) >= ${d400}`;
+  // Custos e apps (SQL 004). Se ainda não existir no ERP, o painel funciona sem eles.
+  const opt = async <T,>(q: () => Promise<T[]>): Promise<T[]> => {
+    try {
+      return [...(await q())];
+    } catch {
+      return [];
+    }
+  };
+  const premissas = await opt(() => sql`select vigente_desde::text as vigente_desde, cmv_pct, preco_p_cents, preco_m_cents, preco_g_cents,
+               isopor_cents, sacola_cents, lacre_cents from relatorio.premissas`);
+  const fechamentos = await opt(() => sql`select canal, periodo_inicio::text as periodo_inicio, periodo_fim::text as periodo_fim, pedidos,
+               itens_cents::int as itens_cents, taxas_cents::int as taxas_cents, liquido_cents::int as liquido_cents,
+               marmitas_p, marmitas_m, marmitas_g, bebidas_doces_cents::int as bebidas_doces_cents from relatorio.fechamentos`);
+  const marmitasDia = await opt(() => sql`select dia::text as dia, p, m, g from relatorio.marmitas_dia where dia >= ${d400}`);
+  const custosExtras = await opt(() => sql`select competencia::text as competencia, categoria, valor_cents::int as valor_cents
+               from relatorio.custos_extras where competencia >= ${d400}`);
   const data = {
+    premissas,
+    fechamentos,
+    marmitasDia,
+    custosExtras,
     pedidos: [...pedidos],
     itens: [...itens],
     clientes: [...clientes],

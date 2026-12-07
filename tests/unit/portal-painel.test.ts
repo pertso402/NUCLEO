@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardapio, clientes, financeiro, heatmap, hoje, ifood, semanas, type Dados, type P } from "../../portal/lib/painel";
+import { appsNoPeriodo, cardapio, clientes, heatmap, hoje, ifood, resultado, semanas, type Dados, type P } from "../../portal/lib/painel";
 
 const p = (dia: string, total: number, x: Partial<P> = {}): P => ({
   dia,
@@ -85,26 +85,42 @@ describe("painel do negócio", () => {
     expect(c.meses.at(-2)).toEqual({ mes: "2026-11-01", clientes: 2, recorrentes: 1 });
   });
 
-  it("iFood por período e financeiro de caixa do mês", () => {
+  it("iFood (relatório antigo) por período", () => {
+    expect(ifood([{ periodo_inicio: "2026-11-01", periodo_fim: "2026-11-30", pedidos: 10, valor_cents: 40000, taxa_entrega_cents: 0, novos_clientes: 3 }], { start: "2026-11-01", end: "2026-11-30" })).toMatchObject({ pedidos: 10, cents: 40000, novos: 3 });
+  });
+
+  const PREM = { vigente_desde: "2026-10-14", cmv_pct: 0.35, preco_p_cents: 1900, preco_m_cents: 2100, preco_g_cents: 2300, isopor_cents: 60, sacola_cents: 50, lacre_cents: 4.9 };
+  const IFOOD = { canal: "ifood" as const, periodo_inicio: "2026-10-14", periodo_fim: "2026-11-14", pedidos: 400, itens_cents: 1500000, taxas_cents: 600000, liquido_cents: 900000, marmitas_p: 250, marmitas_m: 120, marmitas_g: 100, bebidas_doces_cents: 80000 };
+
+  it("apps entram proporcionais aos dias do fechamento", () => {
+    const a = appsNoPeriodo([IFOOD], { start: "2026-11-01", end: "2026-11-30" }); // 14 de 32 dias
+    expect(a[0]!.fator).toBeCloseTo(14 / 32);
+    expect(a[0]!.pedidos).toBe(Math.round(400 * (14 / 32)));
+    expect(appsNoPeriodo([IFOOD], { start: "2026-11-20", end: "2026-11-30" })).toEqual([]);
+  });
+
+  it("resultado: diretas + apps − taxas − CMV 35% do balcão − isopor 0,60 − sacola/lacre − entrega repassada − contas", () => {
     const d: Dados = {
-      pedidos: [p("2026-11-10", 100000), p("2026-11-11", 50000, { status: "cancelado" })],
+      premissas: [PREM],
+      fechamentos: [IFOOD],
+      marmitasDia: [{ dia: "2026-10-20", p: 10, m: 0, g: 2 }],
+      custosExtras: [{ competencia: "2026-10-30", categoria: "Gás", valor_cents: 10000 }],
+      pedidos: [p("2026-10-20", 30000, { taxa_entrega_cents: 2000 }), p("2026-10-21", 9999, { status: "cancelado" })],
       itens: [],
       clientes: [],
-      ifood: [{ periodo_inicio: "2026-11-01", periodo_fim: "2026-11-30", pedidos: 10, valor_cents: 40000, taxa_entrega_cents: 0, novos_clientes: 3 }],
-      despesas: [
-        { competencia: "2026-11-05", pago_dia: "2026-11-05", status: "pago", valor_cents: 30000, centro: "Insumos", recorrente: false },
-        { competencia: "2026-11-20", pago_dia: "2026-11-21", status: "pago", valor_cents: 20000, centro: "Aluguel", recorrente: true },
-        { competencia: "2026-11-28", pago_dia: null, status: "aberto", valor_cents: 5000, centro: "Insumos", recorrente: false },
-      ],
-      recebimentos: [{ competencia: "2026-11-15", pago_dia: "2026-11-16", valor_cents: 10000 }],
+      ifood: [],
+      despesas: [{ competencia: "2026-10-25", pago_dia: "2026-10-25", status: "pago", valor_cents: 5000, centro: "Aluguel", recorrente: true }],
+      recebimentos: [],
     };
-    expect(ifood(d.ifood, { start: "2026-11-01", end: "2026-11-30" })).toMatchObject({ pedidos: 10, cents: 40000, novos: 3 });
-    const f = financeiro(d, "2026-11-01", TODAY);
-    expect(f.entradas).toBe(150000);
-    expect(f.despesas).toBe(50000);
-    expect(f.aPagar).toBe(5000);
-    expect(f.resultado).toBe(100000);
-    expect(f.margem).toBeCloseTo(2 / 3);
-    expect(f.porCentro[0]).toEqual({ nome: "Insumos", cents: 30000 });
+    const r = resultado(d, { start: "2026-10-14", end: "2026-11-14" });
+    const marm = { p: 260, m: 120, g: 102 };
+    const cmv = Math.round(0.35 * (marm.p * 1900 + marm.m * 2100 + marm.g * 2300));
+    expect(r.faturamento).toBe(30000 + 1500000);
+    expect(r.cmv).toBe(cmv);
+    expect(r.isopor).toBe(Math.round((260 + 120 + 102) * 60));
+    expect(r.sacolaLacre).toBe(Math.round(400 * 54.9));
+    expect(r.entregaRepassada).toBe(2000);
+    expect(r.resultado).toBe(r.faturamento - 600000 - cmv - r.isopor - r.sacolaLacre - 2000 - 5000 - 10000);
+    expect(r.temApps).toBe(true);
   });
 });

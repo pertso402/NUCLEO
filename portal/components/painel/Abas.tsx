@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { addDays } from "@/lib/cronograma";
-import { cardapio, clientes, financeiro, hoje, ifood, mesesFinanceiro, semanas, vendas, type Dados, type Periodo } from "@/lib/painel";
+import { APP_LABEL, appsNoPeriodo, cardapio, clientes, hoje, mesesResultado, resultado, semanas, vendas, type Dados, type Periodo } from "@/lib/painel";
 import { CANAL_LABEL } from "@/lib/resultados";
 import { Barras, Calor, corDe, HojeChart, MesesChart, Rosca } from "./charts";
 import { Bar, brl, Card, Delta, dm, Empty, Kpi, mesCurto, pct } from "./ui";
@@ -72,8 +72,18 @@ export function VendasTab({ d, today, periodo }: { d: Dados; today: string; peri
   const v = useMemo(() => vendas(d.pedidos, periodo, today), [d.pedidos, periodo, today]);
   const sem = useMemo(() => semanas(d.pedidos, today, 12), [d.pedidos, today]);
   const card = useMemo(() => cardapio(d.itens, v.range), [d.itens, v.range]);
-  const ifd = useMemo(() => ifood(d.ifood, v.range), [d.ifood, v.range]);
-  const maxCanal = Math.max(1, ...v.cur.porCanal.map((c) => c.cents));
+  const apps = useMemo(() => appsNoPeriodo(d.fechamentos ?? [], v.range), [d.fechamentos, v.range]);
+  // Vendas diretas numa linha só (anúncio · recompra · WhatsApp · balcão); apps em linhas próprias.
+  const linhas = [
+    ...(v.cur.faturamento > 0 ? [{ nome: "Vendas diretas", cents: v.cur.faturamento, sub: `${v.cur.pedidos} pedidos · anúncio, recompra, WhatsApp e balcão` }] : []),
+    ...apps.map((a) => ({
+      nome: APP_LABEL[a.canal] ?? a.canal,
+      cents: a.itens,
+      sub: `${a.pedidos} pedidos${a.fator < 0.999 ? " · proporcional ao fechamento" : ""}`,
+    })),
+  ];
+  const totalCanais = linhas.reduce((x, l) => x + l.cents, 0);
+  const maxLinha = Math.max(1, ...linhas.map((l) => l.cents));
   const totE = v.cur.entrega.delivery + v.cur.entrega.retirada || 1;
   const many = v.cur.porDia.length > 10;
   return (
@@ -82,7 +92,14 @@ export function VendasTab({ d, today, periodo }: { d: Dados; today: string; peri
         {dm(v.range.start)} a {dm(v.range.end)} · comparado com o mesmo trecho do período anterior
       </p>
       <div className="grid grid-cols-2 gap-3">
-        <Kpi hero accent="volt" label="Faturamento" value={brl(v.cur.faturamento)} delta={<Delta cur={v.cur.faturamento} prev={v.prev.faturamento} />} />
+        <Kpi
+          hero
+          accent="volt"
+          label="Faturamento total"
+          value={brl(v.cur.faturamento + apps.reduce((x, a) => x + a.itens, 0))}
+          sub={apps.length ? `diretas ${brl(v.cur.faturamento)} + apps ${brl(apps.reduce((x, a) => x + a.itens, 0))}` : "vendas diretas"}
+          delta={<Delta cur={v.cur.faturamento} prev={v.prev.faturamento} suffix="nas diretas vs anterior" />}
+        />
         <Kpi label="Pedidos" value={String(v.cur.pedidos)} delta={<Delta cur={v.cur.pedidos} prev={v.prev.pedidos} />} />
         <Kpi label="Ticket médio" value={brl(v.cur.ticket, true)} delta={<Delta cur={v.cur.ticket} prev={v.prev.ticket} />} />
         <Kpi accent="ion" label="Vendas de anúncio" value={brl(v.cur.anuncio)} delta={<Delta cur={v.cur.anuncio} prev={v.prev.anuncio} />} />
@@ -94,35 +111,31 @@ export function VendasTab({ d, today, periodo }: { d: Dados; today: string; peri
       </Card>
 
       <Card label="De onde vêm as vendas">
-        {v.cur.porCanal.length === 0 ? (
+        {linhas.length === 0 ? (
           <Empty>Sem vendas no período.</Empty>
         ) : (
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <Rosca data={v.cur.porCanal.map((c) => ({ nome: canal(c.canal), v: c.cents }))} total={v.cur.faturamento} center="no período" />
-            <ul className="flex flex-1 flex-col gap-2.5">
-              {v.cur.porCanal.map((c, i) => (
-                <li key={c.canal}>
-                  <div className="flex items-baseline justify-between text-sm">
-                    <span className="flex items-center gap-2 text-text-0">
-                      <span className="size-2 rounded-full" style={{ background: corDe(i) }} />
-                      {canal(c.canal)}
+            <Rosca data={linhas.map((l) => ({ nome: l.nome, v: l.cents }))} total={totalCanais} center="no período" />
+            <ul className="flex flex-1 flex-col gap-3">
+              {linhas.map((l, i) => (
+                <li key={l.nome}>
+                  <div className="flex items-baseline justify-between gap-2 text-sm">
+                    <span className="flex min-w-0 items-center gap-2 text-text-0">
+                      <span className="size-2 shrink-0 rounded-full" style={{ background: corDe(i) }} />
+                      <span className="truncate">{l.nome}</span>
                     </span>
-                    <span className="num text-text-0">
-                      {brl(c.cents)} <span className="text-xs text-text-2">{pct(c.cents / Math.max(1, v.cur.faturamento))}</span>
+                    <span className="num shrink-0 text-text-0">
+                      {brl(l.cents)} <span className="text-xs text-text-2">{pct(l.cents / Math.max(1, totalCanais))}</span>
                     </span>
                   </div>
+                  <p className="mt-0.5 pl-4 text-xs text-text-2">{l.sub}</p>
                   <div className="mt-1 pl-4">
-                    <Bar value={c.cents} max={maxCanal} color={corDe(i)} />
+                    <Bar value={l.cents} max={maxLinha} color={corDe(i)} />
                   </div>
                 </li>
               ))}
             </ul>
           </div>
-        )}
-        {ifd.relatorios > 0 && (
-          <p className="mt-3 border-t border-line pt-3 text-sm text-text-1">
-            <span className="text-text-0">iFood:</span> <span className="num text-text-0">{brl(ifd.cents)}</span> em {ifd.pedidos} pedidos ({ifd.novos} clientes novos) pelos relatórios importados
-          </p>
         )}
       </Card>
 
@@ -263,14 +276,30 @@ export function FinanceiroTab({ d, today }: { d: Dados; today: string }) {
   // Nos 3 primeiros dias o mês ainda está vazio: abre no mês passado.
   const atual = `${today.slice(0, 7)}-01`;
   const [mes, setMes] = useState(Number(today.slice(8, 10)) <= 3 ? shiftMes(atual, -1) : atual);
-  const f = useMemo(() => financeiro(d, mes, today), [d, mes, today]);
-  const anterior = useMemo(() => financeiro(d, shiftMes(mes, -1), today), [d, mes, today]);
-  const meses = useMemo(() => mesesFinanceiro(d, today, 6), [d, today]);
-  const maxC = Math.max(1, ...f.porCentro.map((c) => c.cents));
-  if (!f.temDespesas) {
-    return <Empty>As despesas ainda não foram lançadas no sistema (contas a pagar). Assim que entrarem, o resultado aparece aqui.</Empty>;
-  }
+  const rangeDe = (m: string) => {
+    const fim = addDays(shiftMes(m, 1), -1);
+    return { start: m, end: fim < today ? fim : today };
+  };
+  const r = useMemo(() => resultado(d, rangeDe(mes)), [d, mes, today]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ant = useMemo(() => resultado(d, rangeDe(shiftMes(mes, -1))), [d, mes, today]); // eslint-disable-line react-hooks/exhaustive-deps
+  const meses = useMemo(() => mesesResultado(d, today, 6), [d, today]);
   const emAndamento = mes === atual;
+  const linhas: { nome: string; cents: number; sub?: string; tom?: "in" | "out" }[] = [
+    { nome: "Vendas diretas", cents: r.vendasDiretas, sub: `${r.pedidosDiretos} pedidos · anúncio, recompra, WhatsApp e balcão`, tom: "in" },
+    ...r.apps.map((a) => ({ nome: APP_LABEL[a.canal] ?? a.canal, cents: a.itens, sub: `${a.pedidos} pedidos${a.fator < 0.999 ? " · proporcional ao fechamento" : ""}`, tom: "in" as const })),
+    ...(r.empresas ? [{ nome: "Empresas (faturas pagas)", cents: r.empresas, tom: "in" as const }] : []),
+    ...(r.appsTaxas ? [{ nome: "Taxas e comissões dos apps", cents: r.appsTaxas, tom: "out" as const }] : []),
+    {
+      nome: "CMV das marmitas",
+      cents: r.cmv,
+      sub: r.premissa ? `${Math.round(r.premissa.cmv_pct * 100)}% do preço de balcão · ${Math.round(r.marmitas.total)} marmitas` : "premissas não cadastradas",
+      tom: "out",
+    },
+    { nome: "Embalagens", cents: r.isopor + r.sacolaLacre, sub: r.premissa ? `isopor ${brl(r.premissa.isopor_cents, true)}/marmita${r.appsPedidos ? " + sacola e lacre nos apps" : ""}` : undefined, tom: "out" },
+    ...(r.entregaRepassada ? [{ nome: "Entrega repassada ao entregador", cents: r.entregaRepassada, tom: "out" as const }] : []),
+    ...(r.contasPagas ? [{ nome: "Contas pagas", cents: r.contasPagas, tom: "out" as const }] : []),
+    ...(r.extras ? [{ nome: "Outros custos", cents: r.extras, tom: "out" as const }] : []),
+  ];
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
@@ -291,49 +320,50 @@ export function FinanceiroTab({ d, today }: { d: Dados; today: string }) {
           <ChevronRight size={18} />
         </button>
       </div>
-      <p className="-mt-1 text-xs text-text-2">Caixa: o que entrou menos as contas pagas no mês.</p>
       <div className="grid grid-cols-2 gap-3">
         <Kpi
           hero
-          accent={f.resultado >= 0 ? "volt" : "flare"}
-          label="Resultado do mês"
-          value={brl(f.resultado)}
-          sub={`margem ${pct(f.margem)}`}
-          delta={<Delta cur={f.resultado} prev={anterior.resultado} suffix="vs mês anterior" />}
+          accent={r.resultado >= 0 ? "volt" : "flare"}
+          label="Sobra depois dos custos"
+          value={brl(r.resultado)}
+          sub={`margem ${pct(r.margem)} · antes de despesas fixas não lançadas`}
+          delta={<Delta cur={r.resultado} prev={ant.resultado} suffix="vs mês anterior" />}
         />
-        <Kpi accent="volt" label="Entradas" value={brl(f.entradas)} sub={`loja ${brl(f.vendasLoja)}${f.ifood ? ` · iFood ${brl(f.ifood)}` : ""}${f.empresas ? ` · empresas ${brl(f.empresas)}` : ""}`} />
-        <Kpi accent="flare" label="Despesas pagas" value={brl(f.despesas)} sub={f.aPagar ? `${brl(f.aPagar)} ainda a pagar no mês` : "nada pendente no mês"} />
+        <Kpi accent="volt" label="Faturamento" value={brl(r.faturamento)} sub={r.temApps ? "diretas + apps" : "só vendas diretas"} />
+        <Kpi accent="flare" label="Custos" value={brl(r.faturamento - r.resultado)} sub={`${pct((r.faturamento - r.resultado) / Math.max(1, r.faturamento))} do faturamento`} />
       </div>
-      <Card label="Despesas por centro de custo" accent="flare">
-        {f.porCentro.length === 0 ? (
-          <Empty>Nenhuma conta paga neste mês ainda.</Empty>
-        ) : (
-          <ul className="flex flex-col gap-2.5">
-            {f.porCentro.map((c) => (
-              <li key={c.nome}>
-                <div className="flex justify-between text-sm">
-                  <span className="text-text-1">{c.nome}</span>
-                  <span className="num text-text-0">{brl(c.cents)}</span>
-                </div>
-                <div className="mt-1">
-                  <Bar value={c.cents} max={maxC} accent="flare" />
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+      <Card label="Como chegamos nesse número" accent="none">
+        <ul className="flex flex-col divide-y divide-line">
+          {linhas.map((l) => (
+            <li key={l.nome} className="flex items-start justify-between gap-3 py-2.5">
+              <span className="min-w-0">
+                <span className="block text-sm text-text-0">{l.nome}</span>
+                {l.sub && <span className="block text-xs text-text-2">{l.sub}</span>}
+              </span>
+              <span className={`num shrink-0 text-sm ${l.tom === "out" ? "text-flare" : "text-volt"}`}>
+                {l.tom === "out" ? "−" : "+"} {brl(l.cents)}
+              </span>
+            </li>
+          ))}
+          <li className="flex items-center justify-between gap-3 pt-3">
+            <span className="text-sm font-semibold text-text-0">Sobra</span>
+            <span className={`num text-base ${r.resultado >= 0 ? "neon-volt" : "text-flare"}`}>{brl(r.resultado)}</span>
+          </li>
+        </ul>
+        {!r.temApps && <p className="mt-3 text-xs text-text-2">iFood e Keeta ainda não fechados neste mês: entram quando o fechamento for lançado.</p>}
+        <p className="mt-2 text-xs text-text-2">Ainda fora da conta: custo de bebidas e doces, impostos e despesas fixas (aluguel, salários, energia).</p>
       </Card>
       <Card label="Últimos 6 meses">
         <MesesChart data={meses} label={(k) => mesCurto(k)} />
         <p className="mt-2 flex gap-4 text-xs text-text-2">
           <span className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-volt" /> entradas
+            <span className="size-2 rounded-full bg-volt" /> faturamento
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-flare" /> despesas
+            <span className="size-2 rounded-full bg-flare" /> custos
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="h-0.5 w-3 bg-ion" /> resultado
+            <span className="h-0.5 w-3 bg-ion" /> sobra
           </span>
         </p>
       </Card>

@@ -15,7 +15,7 @@ const TABS: { value: Aba; label: string; icon: typeof Sun; title: string }[] = [
   { value: "hoje", label: "Hoje", icon: Sun, title: "Hoje" },
   { value: "vendas", label: "Vendas", icon: BarChart3, title: "Vendas" },
   { value: "clientes", label: "Clientes", icon: Users, title: "Clientes" },
-  { value: "financeiro", label: "Caixa", icon: Wallet, title: "Caixa" },
+  { value: "financeiro", label: "Resultado", icon: Wallet, title: "Resultado" },
   { value: "arte", label: "ARTe", icon: ClipboardCheck, title: "O que a ARTe está fazendo" },
 ];
 

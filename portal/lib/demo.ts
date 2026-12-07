@@ -129,6 +129,13 @@ export function demoDados(today: string): Dados {
     despesas.push({ competencia: d, pago_dia: i < 3 ? null : d, status: i < 3 ? "aberto" : "pago", valor_cents: 18000 + ((i * 337) % 52000), centro: centros[i % centros.length]!, recorrente: i % 7 === 3 });
   }
   return {
+    premissas: [{ vigente_desde: "2026-10-14", cmv_pct: 0.35, preco_p_cents: 1900, preco_m_cents: 2100, preco_g_cents: 2300, isopor_cents: 60, sacola_cents: 50, lacre_cents: 4.9 }],
+    fechamentos: [
+      { canal: "ifood", periodo_inicio: addDays(today, -52), periodo_fim: addDays(today, -22), pedidos: 400, itens_cents: 1500000, taxas_cents: 600000, liquido_cents: 900000, marmitas_p: 250, marmitas_m: 120, marmitas_g: 100, bebidas_doces_cents: 80000 },
+      { canal: "keeta", periodo_inicio: addDays(today, -52), periodo_fim: addDays(today, -22), pedidos: 200, itens_cents: 900000, taxas_cents: 340000, liquido_cents: 560000, marmitas_p: 100, marmitas_m: 50, marmitas_g: 110, bebidas_doces_cents: 30000 },
+    ],
+    marmitasDia: Array.from({ length: 120 }, (_, i) => ({ dia: addDays(today, -i), p: 2 + (i % 3), m: 1 + (i % 2), g: 1 + (i % 4 === 0 ? 1 : 0) })),
+    custosExtras: [],
     pedidos,
     itens,
     clientes,
