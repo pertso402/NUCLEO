@@ -99,7 +99,7 @@ describe("painel do negócio", () => {
     expect(appsNoPeriodo([IFOOD], { start: "2026-11-20", end: "2026-11-30" })).toEqual([]);
   });
 
-  it("resultado: diretas + apps − taxas − CMV 35% do balcão − isopor 0,60 − sacola/lacre − entrega repassada − contas", () => {
+  it("resultado: diretas + apps − taxas − CMV 35% do balcão (com isopor, sacola e lacre dentro) − entrega repassada − contas", () => {
     const d: Dados = {
       premissas: [PREM],
       fechamentos: [IFOOD],
@@ -120,7 +120,8 @@ describe("painel do negócio", () => {
     expect(r.isopor).toBe(Math.round((260 + 120 + 102) * 60));
     expect(r.sacolaLacre).toBe(Math.round(400 * 54.9));
     expect(r.entregaRepassada).toBe(2000);
-    expect(r.resultado).toBe(r.faturamento - 600000 - cmv - r.isopor - r.sacolaLacre - 2000 - 5000 - 10000);
+    expect(r.comida + r.isopor + r.sacola + r.lacre).toBe(cmv); // embalagens dentro do CMV
+    expect(r.resultado).toBe(r.faturamento - 600000 - cmv - 2000 - 5000 - 10000);
     expect(r.temApps).toBe(true);
   });
 

@@ -5,7 +5,7 @@
 --
 -- Regras (combinadas com o Peter em 06/12):
 --   · CMV das marmitas = 35% do PREÇO DE BALCÃO (P R$19 · M R$21 · G R$23), em qualquer canal.
---   · Isopor: já incluído nos 35% de CMV (Peter, 07/12) — isopor_un = 0.
+--   · Isopor R$ 0,60/marmita, sacola e lacre por pedido de app: DENTRO dos 35% (detalhados à parte, não somam de novo).
 --   · Sacola R$ 0,50 + lacre R$ 0,049 por pedido, só nos apps (iFood/Keeta).
 --   · Entrega própria do WhatsApp: cobrada do cliente e repassada 100% ao entregador (margem zero).
 -- ============================================================
@@ -62,8 +62,8 @@ revoke all on all tables in schema painel from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- dados iniciais (planilha de fechamento 14/10–14/11)
 insert into painel.premissas (vigente_desde, cmv_pct, preco_p, preco_m, preco_g, isopor_un, sacola_pedido_app, lacre_pedido_app, observacao)
-values ('2026-10-14', 0.35, 19, 21, 23, 0, 0.50, 0.049,
-        'CMV 35% do preço de balcão já inclui o isopor; sacola+lacre por pedido de app (NF 30476)')
+values ('2026-10-14', 0.35, 19, 21, 23, 0.60, 0.50, 0.049,
+        'CMV 35% do preço de balcão inclui isopor R$0,60/marmita; sacola+lacre por pedido de app (NF 30476)')
 on conflict (vigente_desde) do update set
   cmv_pct = excluded.cmv_pct, preco_p = excluded.preco_p, preco_m = excluded.preco_m, preco_g = excluded.preco_g,
   isopor_un = excluded.isopor_un, sacola_pedido_app = excluded.sacola_pedido_app,

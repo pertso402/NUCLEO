@@ -64,7 +64,7 @@ export async function loadPainel(source: string, today: string): Promise<Dados |
                marmitas_p, marmitas_m, marmitas_g, bebidas_doces_cents::int as bebidas_doces_cents from relatorio.fechamentos`);
   const marmitasDia = await opt(() => sql`select dia::text as dia, canal, p, m, g from relatorio.marmitas_dia where dia >= ${d400}`);
   const appsDia = await opt(() => sql`select canal, dia::text as dia, pedidos, itens_cents::float8 as itens_cents, taxas_cents::float8 as taxas_cents, marmitas_p, marmitas_m, marmitas_g from relatorio.apps_dia where dia >= ${d400}`);
-  const custosExtras = await opt(() => sql`select competencia::text as competencia, categoria, valor_cents::int as valor_cents
+  const custosExtras = await opt(() => sql`select competencia::text as competencia, categoria, valor_cents::int as valor_cents, descricao
                from relatorio.custos_extras where competencia >= ${d400}`);
   const data = {
     premissas,

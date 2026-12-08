@@ -102,6 +102,7 @@ export interface CustoExtra {
   competencia: string;
   categoria: string;
   valor_cents: number;
+  descricao?: string | null;
 }
 
 export interface Dados {
@@ -401,7 +402,8 @@ export const APP_LABEL: Record<string, string> = { ifood: "iFood", keeta: "Keeta
 /**
  * Resultado (DRE gerencial) do período:
  * faturamento (diretas + apps) − taxas dos apps − CMV das marmitas (35% do preço de balcão) − embalagens
- * (isopor por marmita + sacola/lacre por pedido de app) − entrega repassada − contas pagas − outros custos.
+ * − entrega repassada − contas pagas − outros custos. As embalagens (isopor por marmita, sacola e lacre por
+ * pedido de app) ficam DENTRO do CMV de 35%: são mostradas à parte, mas não somam de novo (comida = CMV − embalagens).
  * Apps entram proporcionais aos dias do fechamento que caem no período.
  */
 export function resultado(d: Dados, r: Range) {
@@ -419,12 +421,16 @@ export function resultado(d: Dados, r: Range) {
   const totalMarmitas = marm.p + marm.m + marm.g;
   const cmv = prem ? Math.round(prem.cmv_pct * (marm.p * prem.preco_p_cents + marm.m * prem.preco_m_cents + marm.g * prem.preco_g_cents)) : 0;
   const isopor = prem ? Math.round(totalMarmitas * prem.isopor_cents) : 0;
-  const sacolaLacre = prem ? Math.round(appsPedidos * (prem.sacola_cents + prem.lacre_cents)) : 0;
+  const sacola = prem ? Math.round(appsPedidos * prem.sacola_cents) : 0;
+  const lacre = prem ? Math.round(appsPedidos * prem.lacre_cents) : 0;
+  const sacolaLacre = sacola + lacre;
+  const comida = cmv - isopor - sacolaLacre;
   const contasPagas = sum(d.despesas.filter((x) => x.pago_dia && x.pago_dia >= r.start && x.pago_dia <= r.end).map((x) => Number(x.valor_cents)));
-  const extras = sum((d.custosExtras ?? []).filter((x) => x.competencia >= r.start && x.competencia <= r.end).map((x) => Number(x.valor_cents)));
+  const extrasLista = (d.custosExtras ?? []).filter((x) => x.competencia >= r.start && x.competencia <= r.end);
+  const extras = sum(extrasLista.map((x) => Number(x.valor_cents)));
   const empresas = sum(d.recebimentos.filter((x) => x.pago_dia && x.pago_dia >= r.start && x.pago_dia <= r.end).map((x) => Number(x.valor_cents)));
   const faturamento = vendasDiretas + appsItens + empresas;
-  const custos = appsTaxas + cmv + isopor + sacolaLacre + entregaRepassada + contasPagas + extras;
+  const custos = appsTaxas + cmv + entregaRepassada + contasPagas + extras;
   return {
     range: r,
     premissa: prem,
@@ -439,10 +445,14 @@ export function resultado(d: Dados, r: Range) {
     marmitas: { ...marm, total: totalMarmitas },
     cmv,
     isopor,
+    sacola,
+    lacre,
     sacolaLacre,
+    comida,
     entregaRepassada,
     contasPagas,
     extras,
+    extrasLista,
     resultado: faturamento - custos,
     margem: faturamento ? (faturamento - custos) / faturamento : 0,
     temApps: apps.length > 0,

@@ -357,32 +357,37 @@ export function FinanceiroTab({ d, today, datas }: { d: Dados; today: string; da
   const prem = r.premissa;
   const extrasMes = (d.custosExtras ?? []).filter((x) => x.competencia >= r.range.start && x.competencia <= r.range.end);
   const cmvUn = (preco: number) => (prem ? Math.round(preco * prem.cmv_pct) : 0);
-  const linhas: { nome: string; cents: number; sub?: string; tom?: "in" | "out" }[] = [
-    { nome: "Vendas diretas", cents: r.vendasDiretas, sub: `${r.pedidosDiretos} pedidos · anúncio, recompra, WhatsApp e balcão`, tom: "in" },
-    ...r.apps.map((a) => ({ nome: APP_LABEL[a.canal] ?? a.canal, cents: a.itens, sub: `${a.pedidos} pedidos${a.fator < 0.999 ? " · proporcional ao fechamento" : ""}`, tom: "in" as const })),
+  const pctCmv = r.premissa ? Math.round(r.premissa.cmv_pct * 100) : 35;
+  const linhas: { nome: string; cents: number; sub?: string; tom?: "in" | "out"; detalhe?: { nome: string; cents: number }[] }[] = [
+    { nome: "Vendas diretas", cents: r.vendasDiretas, sub: `${r.pedidosDiretos} pedidos · anúncio, recompra, WhatsApp e balcão (com a taxa de entrega cobrada)`, tom: "in" },
+    ...r.apps.map((a) => ({ nome: APP_LABEL[a.canal] ?? a.canal, cents: a.itens, sub: `${a.pedidos} pedidos · valor dos itens${a.estimado ? " · estimado pelos dias do fechamento" : ""}`, tom: "in" as const })),
     ...(r.empresas ? [{ nome: "Empresas (faturas pagas)", cents: r.empresas, tom: "in" as const }] : []),
-    ...(r.appsTaxas ? [{ nome: "Taxas e comissões dos apps", cents: r.appsTaxas, tom: "out" as const }] : []),
-    {
-      nome: "CMV das marmitas",
-      cents: r.cmv,
-      sub: r.premissa
-        ? `${Math.round(r.premissa.cmv_pct * 100)}% do preço de balcão${r.premissa.isopor_cents ? "" : ", com isopor"} · ${Math.round(r.marmitas.total)} marmitas`
-        : "premissas não cadastradas",
-      tom: "out",
-    },
-    ...(r.isopor + r.sacolaLacre
-      ? [
-          {
-            nome: "Embalagens",
-            cents: r.isopor + r.sacolaLacre,
-            sub: r.premissa?.isopor_cents ? `isopor ${brl(r.premissa.isopor_cents, true)}/marmita${r.appsPedidos ? " + sacola e lacre nos apps" : ""}` : "sacola e lacre dos pedidos de app (isopor já no CMV)",
-            tom: "out" as const,
-          },
-        ]
+    ...(r.appsTaxas
+      ? [{ nome: "Taxas e comissões do iFood e da Keeta", cents: r.appsTaxas, sub: "comissão, taxa de pagamento, entrega deles e promoções pagas pela loja", tom: "out" as const }]
       : []),
-    ...(r.entregaRepassada ? [{ nome: "Entrega repassada ao entregador", cents: r.entregaRepassada, tom: "out" as const }] : []),
-    ...(r.contasPagas ? [{ nome: "Contas pagas", cents: r.contasPagas, tom: "out" as const }] : []),
-    ...(r.extras ? [{ nome: "Outros custos", cents: r.extras, tom: "out" as const }] : []),
+    {
+      nome: `CMV das marmitas (${pctCmv}% do preço de balcão)`,
+      cents: r.cmv,
+      sub: r.premissa ? `${Math.round(r.marmitas.total)} marmitas · P ${Math.round(r.marmitas.p)} · M ${Math.round(r.marmitas.m)} · G ${Math.round(r.marmitas.g)}` : "premissas não cadastradas",
+      tom: "out",
+      detalhe: r.premissa
+        ? [
+            { nome: "Comida", cents: r.comida },
+            { nome: `Isopor (${brl(r.premissa.isopor_cents, true)} × ${Math.round(r.marmitas.total)} marmitas)`, cents: r.isopor },
+            ...(r.appsPedidos
+              ? [
+                  { nome: `Sacola de delivery (${brl(r.premissa.sacola_cents, true)} × ${r.appsPedidos} pedidos de app)`, cents: r.sacola },
+                  { nome: `Lacre (${brl(r.premissa.lacre_cents, true)} × ${r.appsPedidos} pedidos de app)`, cents: r.lacre },
+                ]
+              : []),
+          ]
+        : undefined,
+    },
+    ...(r.entregaRepassada
+      ? [{ nome: "Taxa de entrega paga ao motoboy", cents: r.entregaRepassada, sub: "cobrada do cliente nos pedidos diretos com entrega e repassada inteira ao entregador (entra nas vendas e sai aqui)", tom: "out" as const }]
+      : []),
+    ...(r.contasPagas ? [{ nome: "Contas pagas no ERP", cents: r.contasPagas, sub: "contas a pagar marcadas como pagas no período", tom: "out" as const }] : []),
+    ...r.extrasLista.map((x) => ({ nome: x.categoria, cents: Number(x.valor_cents), sub: x.descricao ?? undefined, tom: "out" as const })),
   ];
   return (
     <div className="flex flex-col gap-3">
@@ -427,9 +432,19 @@ export function FinanceiroTab({ d, today, datas }: { d: Dados; today: string; da
         <ul className="flex flex-col divide-y divide-line">
           {linhas.map((l) => (
             <li key={l.nome} className="flex items-start justify-between gap-3 py-2.5">
-              <span className="min-w-0">
+              <span className="min-w-0 flex-1">
                 <span className="block text-sm text-text-0">{l.nome}</span>
                 {l.sub && <span className="block text-xs text-text-2">{l.sub}</span>}
+                {l.detalhe && (
+                  <span className="mt-1.5 flex flex-col gap-1 border-l border-line pl-2.5">
+                    {l.detalhe.map((x) => (
+                      <span key={x.nome} className="flex justify-between gap-3 text-xs">
+                        <span className="text-text-2">{x.nome}</span>
+                        <span className="num shrink-0 text-text-1">{brl(x.cents)}</span>
+                      </span>
+                    ))}
+                  </span>
+                )}
               </span>
               <span className={`num shrink-0 text-sm ${l.tom === "out" ? "text-flare" : "text-volt"}`}>
                 {l.tom === "out" ? "−" : "+"} {brl(l.cents)}
@@ -451,7 +466,7 @@ export function FinanceiroTab({ d, today, datas }: { d: Dados; today: string; da
           <div className="flex flex-col gap-4">
             <div>
               <p className="mb-2 text-sm text-text-0">
-                Marmitas · CMV de <span className="num text-ember">{Math.round(prem.cmv_pct * 100)}%</span> do preço de balcão{prem.isopor_cents ? "" : " (comida + isopor)"}
+                Marmitas · CMV de <span className="num text-ember">{Math.round(prem.cmv_pct * 100)}%</span> do preço de balcão · comida + embalagens
               </p>
               <div className="grid grid-cols-3 gap-2 text-center">
                 {(
@@ -465,26 +480,31 @@ export function FinanceiroTab({ d, today, datas }: { d: Dados; today: string; da
                     <p className="text-xs text-text-2">Marmita {t}</p>
                     <p className="num text-base text-text-0">{brl(cmvUn(preco), true)}</p>
                     <p className="text-[11px] text-text-2">balcão {brl(preco)}</p>
+                    <p className="mt-1 text-[11px] text-text-2">
+                      comida {brl(cmvUn(preco) - prem.isopor_cents, true)}
+                      <br />
+                      isopor {brl(prem.isopor_cents, true)}
+                    </p>
                   </div>
                 ))}
               </div>
             </div>
             <ul className="flex flex-col divide-y divide-line text-sm">
               <li className="flex justify-between py-2">
-                <span className="text-text-1">Isopor (por marmita, todos os canais)</span>
-                <span className="num text-text-0">{prem.isopor_cents ? brl(prem.isopor_cents, true) : "já no CMV"}</span>
+                <span className="text-text-1">Isopor (por marmita, todos os canais) · dentro do CMV</span>
+                <span className="num text-text-0">{brl(prem.isopor_cents, true)}</span>
               </li>
               <li className="flex justify-between py-2">
-                <span className="text-text-1">Sacola (por pedido de app)</span>
+                <span className="text-text-1">Sacola de delivery (por pedido de iFood/Keeta) · dentro do CMV</span>
                 <span className="num text-text-0">{brl(prem.sacola_cents, true)}</span>
               </li>
               <li className="flex justify-between py-2">
-                <span className="text-text-1">Lacre (por pedido de app)</span>
+                <span className="text-text-1">Lacre/adesivo (por pedido de iFood/Keeta) · dentro do CMV</span>
                 <span className="num text-text-0">{brl(prem.lacre_cents, true)}</span>
               </li>
               <li className="flex justify-between py-2">
-                <span className="text-text-1">Entrega própria</span>
-                <span className="text-text-2">repassada 100% ao entregador</span>
+                <span className="text-text-1">Taxa de entrega dos pedidos diretos</span>
+                <span className="text-text-2">vai 100% para o motoboy</span>
               </li>
               <li className="flex justify-between py-2">
                 <span className="text-text-1">Taxas do iFood e da Keeta</span>
