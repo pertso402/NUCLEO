@@ -18,23 +18,32 @@ export function HojeTab({ d, today, horaAgora }: { d: Dados; today: string; hora
   const h = useMemo(() => hoje(d.pedidos, today, horaAgora), [d.pedidos, today, horaAgora]);
   const sem = useMemo(() => vendas(d.pedidos, "semana", today), [d.pedidos, today]);
   const ontem = useMemo(() => hoje(d.pedidos, addDays(today, -1), 23), [d.pedidos, today]);
+  // iFood/Keeta do dia (lançados diariamente); não têm hora, então ficam fora do gráfico hora a hora.
+  const appsDe = (dia: string) => {
+    const a = appsNoPeriodo(d.fechamentos ?? [], { start: dia, end: dia }, d.appsDia);
+    return { cents: a.reduce((x, y) => x + y.itens, 0), pedidos: a.reduce((x, y) => x + y.pedidos, 0), lista: a };
+  };
+  const appsHoje = appsDe(today);
+  const appsOntem = appsDe(addDays(today, -1));
+  const subApps = (dir: number, ap: { cents: number; lista: { canal: string; itens: number }[] }) =>
+    ap.cents ? ` · diretas ${brl(dir)} + ${ap.lista.map((a) => `${APP_LABEL[a.canal] ?? a.canal} ${brl(a.itens)}`).join(" + ")}` : "";
   return (
     <div className="flex flex-col gap-3">
       <Kpi
         hero
         accent="volt"
         label="Vendido hoje"
-        value={brl(h.faturamento)}
-        sub={`${h.pedidos} ${h.pedidos === 1 ? "pedido" : "pedidos"} · ticket ${brl(h.ticket, true)}${h.emAberto ? ` · ${h.emAberto} em andamento` : ""}`}
-        delta={<Delta cur={h.faturamento} prev={h.semanaPassadaAteAgora} suffix={`vs ${wd(today)} passada até ${horaAgora}h`} />}
+        value={brl(h.faturamento + appsHoje.cents)}
+        sub={`${h.pedidos + appsHoje.pedidos} ${h.pedidos + appsHoje.pedidos === 1 ? "pedido" : "pedidos"}${h.emAberto ? ` · ${h.emAberto} em andamento` : ""}${subApps(h.faturamento, appsHoje)}`}
+        delta={<Delta cur={h.faturamento} prev={h.semanaPassadaAteAgora} suffix={`nas diretas vs ${wd(today)} passada até ${horaAgora}h`} />}
       />
       <Kpi
         label="Ontem"
-        value={brl(ontem.faturamento)}
-        sub={`${ontem.pedidos} pedidos · ticket ${brl(ontem.ticket, true)}`}
-        delta={<Delta cur={ontem.faturamento} prev={ontem.semanaPassadaAteAgora} suffix={`vs ${wd(addDays(today, -1))} anterior`} />}
+        value={brl(ontem.faturamento + appsOntem.cents)}
+        sub={`${ontem.pedidos + appsOntem.pedidos} pedidos${subApps(ontem.faturamento, appsOntem)}`}
+        delta={<Delta cur={ontem.faturamento} prev={ontem.semanaPassadaAteAgora} suffix={`nas diretas vs ${wd(addDays(today, -1))} anterior`} />}
       />
-      <Card label="Ritmo do dia (acumulado)" accent="none">
+      <Card label="Ritmo do dia · vendas diretas (acumulado)" accent="none">
         <HojeChart data={h.porHora} horaAgora={horaAgora} />
         <p className="mt-2 flex gap-4 text-xs text-text-2">
           <span className="flex items-center gap-1.5">
