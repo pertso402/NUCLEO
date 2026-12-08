@@ -150,4 +150,11 @@ describe("painel do negócio", () => {
     expect(m.canais.map((c) => [c.canal, c.total])).toEqual([["iFood", Math.round(250 / 4) + Math.round(120 / 4) + Math.round(100 / 4)], ["Balcão", 4]]);
     expect(m.diretas).toBe(4);
   });
+
+  it("dia lançado sem fechamento entra direto; taxa estimada pelo último fechamento", () => {
+    const a = appsNoPeriodo([IFOOD], { start: "2026-11-20", end: "2026-11-20" }, [
+      { canal: "ifood", dia: "2026-11-20", pedidos: 10, itens_cents: 30000, taxas_cents: null, marmitas_p: 5, marmitas_m: 3, marmitas_g: 2 },
+    ]);
+    expect(a[0]).toMatchObject({ pedidos: 10, itens: 30000, taxas: 12000, p: 5, m: 3, g: 2 });
+  });
 });

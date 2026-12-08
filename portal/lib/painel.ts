@@ -92,6 +92,11 @@ export interface AppDia {
   dia: string;
   pedidos: number;
   itens_cents: number;
+  /** taxas do dia (informadas ou itens − líquido); null = estimar pelo último fechamento */
+  taxas_cents?: number | null;
+  marmitas_p?: number;
+  marmitas_m?: number;
+  marmitas_g?: number;
 }
 export interface CustoExtra {
   competencia: string;
@@ -333,6 +338,23 @@ export function appsNoPeriodo(fechamentos: readonly Fechamento[], r: Range, apps
     x.cobertura += dias(ini, fim);
     x.estimado ||= estimado;
     out.set(f.canal, x);
+  }
+  // Dias lançados diariamente que ainda não têm fechamento: entram direto (números do próprio dia).
+  for (const a of appsDia) {
+    if (a.dia < r.start || a.dia > r.end) continue;
+    if (fechamentos.some((f) => f.canal === a.canal && a.dia >= f.periodo_inicio && a.dia <= f.periodo_fim)) continue;
+    const ult = fechamentos.filter((f) => f.canal === a.canal && Number(f.itens_cents) > 0).sort((x, y) => (x.periodo_fim < y.periodo_fim ? 1 : -1))[0];
+    const taxas = a.taxas_cents ?? (ult ? (Number(a.itens_cents) * Number(ult.taxas_cents)) / Number(ult.itens_cents) : 0);
+    const x = out.get(a.canal) ?? { canal: a.canal, fator: 0, pedidos: 0, itens: 0, taxas: 0, liquido: 0, p: 0, m: 0, g: 0, cobertura: 0, estimado: false };
+    x.pedidos += Number(a.pedidos);
+    x.itens += Number(a.itens_cents);
+    x.taxas += taxas;
+    x.liquido += Number(a.itens_cents) - taxas;
+    x.p += Number(a.marmitas_p ?? 0);
+    x.m += Number(a.marmitas_m ?? 0);
+    x.g += Number(a.marmitas_g ?? 0);
+    x.cobertura += 1;
+    out.set(a.canal, x);
   }
   return [...out.values()].map((x) => ({ ...x, pedidos: Math.round(x.pedidos), itens: Math.round(x.itens), taxas: Math.round(x.taxas), liquido: Math.round(x.liquido) }));
 }
